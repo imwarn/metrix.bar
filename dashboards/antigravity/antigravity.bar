@@ -1,495 +1,246 @@
-<bar protocol-version="0" min-app-version="0.3.2" id="antigravity" title="Antigravity" version="1.4.1"
+<bar protocol-version="0" min-app-version="0.3.2" id="antigravity" title="AGY Quota" version="2.0.0"
      category="ai" license="AGPL-3.0-only" homepage="https://github.com/imwarn/metrix.bar"
-     description="Monitor Antigravity model quotas, reset countdowns, and local usage trends."
-     refresh="15m" material="glass" placements="menubar" open-mode="flyout" window-style="standard"
+     description="Monitor Antigravity 5h/7d quotas, pace markers, context window, and live output tokens/s from local agy statusLine snapshots."
+     refresh="30s" material="glass" placements="menubar" open-mode="flyout" window-style="standard"
      widget="true" notch="true"
      icon="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%202.5%2014.4%209.6%2021.5%2012%2014.4%2014.4%2012%2021.5%209.6%2014.4%202.5%2012%209.6%209.6Z%22%2F%3E%3Ccircle%20cx%3D%2218.5%22%20cy%3D%225.5%22%20r%3D%221.3%22%20fill%3D%22currentColor%22%20stroke%3D%22none%22%2F%3E%3C%2Fsvg%3E">
+  <locale lang="zh-Hans" title="AGY Quota" description="纯本地读取 agy statusLine 快照，监控 5H/7D 额度、速率标记（Pace Marker）、上下文窗口与实时输出 tokens/s。" />
   <permissions>
-    <network origin="https://daily-cloudcode-pa.googleapis.com" />
-    <network origin="https://cloudcode-pa.googleapis.com" />
-    <network origin="tls://daily-cloudcode-pa.googleapis.com:443" />
-    <network origin="tls://cloudcode-pa.googleapis.com:443" />
-    <network origin="https://oauth2.googleapis.com" />
-    <network origin="https://openidconnect.googleapis.com" />
-    <file path="~/.gemini/jetski-standalone-oauth-token" />
-    <file path="~/.gemini/antigravity-cli/antigravity-oauth-token" />
-    <file path="{{ inputs.authFile }}" />
-    <credential service="gemini" account="antigravity" />
+    <file path="~/.gemini/antigravity-cli/latest_status.json" />
+    <file path="{{ inputs.statusFile }}" />
   </permissions>
   <inputs>
-    <input name="authFile" type="file" label="Auth JSON File (Optional)" help="Optional custom Antigravity / CC Switch auth JSON file. Leave blank to read ~/.gemini local login files first (no Keychain prompt) with Keychain fallback."><locale lang="zh-Hans" label="认证 JSON 文件（可选）" help="可选：自定义导出的认证 JSON。留空时优先静默读取本机 ~/.gemini 登录态文件（无钥匙串弹窗），缺失时回退系统钥匙串。" /></input>
-    <input name="credentialsJSON" type="secret" label="Credentials JSON (Optional)" help="Optional manual JSON override stored in Metrix.Bar secure storage. Takes priority over files and Keychain."><locale lang="zh-Hans" label="凭据 JSON（可选）" help="可选手动覆盖内容，优先级高于本地认证文件和系统钥匙串。" /></input>
-    <input name="oauthClientId" type="string" label="OAuth Client ID (Optional)" placeholder="Defaults to agy installed-app OAuth client ID" help="Used with refresh_token to renew expired access tokens when client_id is absent from the JSON."><locale lang="zh-Hans" label="OAuth Client ID（可选）" help="当认证 JSON 未自带 client_id 时用于 refresh_token 自动续期；留空默认使用 agy 官方客户端 ID。" /></input>
-    <input name="oauthClientSecret" type="secret" label="OAuth Client Secret (Optional)" help="Optional OAuth client_secret for background refresh_token renewal."><locale lang="zh-Hans" label="OAuth Client Secret（可选）" help="可选：用于后台静默续期过期令牌；未填写时直接使用本机 agy 维护的有效 access_token。" /></input>
-    <input name="endpoint" type="select" label="Cloud Code Endpoint" default="auto" help="Select the Cloud Code Assist backend host. Auto caches the working endpoint (daily-cloudcode-pa first).">
-      <locale lang="zh-Hans" label="Cloud Code 接口端点" help="选择 Cloud Code Assist 后端地址，默认优先使用并缓存 daily-cloudcode-pa。" />
-      <option value="auto" label="Auto (Daily -> Production)"><locale lang="zh-Hans" label="自动（Daily 优先并缓存可用端点）" /></option>
-      <option value="daily" label="Daily (daily-cloudcode-pa.googleapis.com)"><locale lang="zh-Hans" label="Daily 环境（daily-cloudcode-pa.googleapis.com）" /></option>
-      <option value="prod" label="Production (cloudcode-pa.googleapis.com)"><locale lang="zh-Hans" label="生产环境（cloudcode-pa.googleapis.com）" /></option>
-    </input>
-    <input name="accountIndex" type="integer" label="Default Account Index" default="0" help="Zero-based index used when an auth JSON file contains multiple accounts."><locale lang="zh-Hans" label="默认账号索引" help="当认证 JSON 包含多账号时默认读取的索引（从 0 开始）。" /></input>
-    <input name="notchActivity" type="bool" label="Warn in the notch when quota is low" default="true" help="Briefly highlight Antigravity in the notch when any active quota bucket hits the low-quota threshold or is projected to run out early."><locale lang="zh-Hans" label="额度偏低或预警时在刘海中提醒" help="当任意配额桶剩余降至低额度告警阈值及以下或预计提前耗尽时，在刘海中短暂优先展示 Antigravity。" /></input>
-    <input name="lowQuotaThreshold" type="integer" label="Low Quota Alert Threshold (%)" default="20" help="Highlight Antigravity in the notch when any active quota bucket drops to or below this percentage (0–95)."><locale lang="zh-Hans" label="低额度告警阈值（%）" help="当任意配额桶剩余降至该百分比及以下（0–95）时触发刘海提醒与告警着色。" /></input>
-    <input name="notchForecastAlert" type="bool" label="Warn in the notch when pace runs out early" default="true" help="Also highlight Antigravity in the notch when current consumption pace is projected to exhaust a bucket before reset."><locale lang="zh-Hans" label="预计提前耗尽时在刘海中预警" help="参考官方 Claude Code 看板，当按当前消耗速率预计在重置前提前用完配额时，在刘海岛短暂优先提醒。" /></input>
-    <input name="richTray" type="bool" label="Dual-family rich menu bar item (macOS)" default="false" help="Show both Gemini and Claude/GPT lowest quota buckets stacked in the macOS menu bar via native tray.content."><locale lang="zh-Hans" label="启用双行富托盘（macOS）" help="在 macOS 菜单栏通过原生 tray.content 双行同屏展示 Gemini 与 Claude/GPT 最低余量。" /></input>
+    <input name="statusFile" type="file" label="Status JSON File (Optional)" placeholder="~/.gemini/antigravity-cli/latest_status.json" help="Optional custom agy statusLine JSON path. Leave blank to read ~/.gemini/antigravity-cli/latest_status.json."><locale lang="zh-Hans" label="状态 JSON 文件（可选）" placeholder="~/.gemini/antigravity-cli/latest_status.json" help="可选自定义 agy statusLine 快照路径；留空默认读取 ~/.gemini/antigravity-cli/latest_status.json。" /></input>
+    <input name="zeroFiveHourWhenWeeklyEmpty" type="bool" label="Zero 5h quota when 7d is depleted" default="false" help="Treat paired 5h buckets as 0% left whenever their 7d weekly bucket reaches 0% (matches agy-powerline)."><locale lang="zh-Hans" label="7D 耗尽时同步将 5H 归零" help="当对应的 7D 周期配额降至 0% 时，将同组 5H 配额同步显示为 0%（对齐 agy-powerline）。" /></input>
+    <input name="showDisabledBuckets" type="bool" label="Show disabled quota buckets" default="false" help="Show quota buckets marked disabled: true in the quota breakdown list."><locale lang="zh-Hans" label="显示已停用的配额桶" help="在配额列表中一并展示 agy 标记为 disabled: true 的配额桶。" /></input>
+    <input name="notchActivity" type="bool" label="Warn in the notch when quota is low" default="true" help="Briefly highlight AGY Quota in the notch when any active quota bucket hits the low-quota threshold or is projected to run out early."><locale lang="zh-Hans" label="额度偏低或预警时在刘海中提醒" help="当任意活跃配额桶剩余降至低额度阈值以下或预计提前耗尽时，在刘海中短暂优先展示。" /></input>
+    <input name="lowQuotaThreshold" type="integer" label="Low Quota Alert Threshold (%)" default="20" help="Highlight in the notch when any active quota bucket drops to or below this percentage (0–95)."><locale lang="zh-Hans" label="低额度告警阈值（%）" help="当任意活跃配额桶剩余降至该百分比及以下（0–95）时触发刘海提醒与告警着色。" /></input>
+    <input name="notchForecastAlert" type="bool" label="Warn in the notch when pace runs out early" default="true" help="Also highlight in the notch when current consumption pace is projected to exhaust a bucket before reset."><locale lang="zh-Hans" label="预计提前耗尽时在刘海中预警" help="当按当前消耗速率预计在重置前提前用完配额时，在刘海岛短暂优先提醒。" /></input>
+    <input name="richTray" type="bool" label="Dual-line rich menu bar item (macOS)" default="true" help="Show 5H/7D quota, pace delta, and output tokens/s stacked in the macOS menu bar via native tray.content."><locale lang="zh-Hans" label="启用双行富托盘（macOS）" help="在 macOS 菜单栏通过原生 tray.content 双行展示 5H/7D 额度、Pace 偏差与输出 tokens/s。" /></input>
+    <input name="trayShowSpeed" type="bool" label="Show output tokens/s in menu bar" default="true" help="Include live or latest measured output speed (tok/s) alongside quota in the menu bar."><locale lang="zh-Hans" label="菜单栏显示输出速率（tok/s）" help="在菜单栏托盘中展示实时或最近一次测得的输出速率（tok/s）。" /></input>
   </inputs>
-  <docs><![CDATA[默认优先静默读取本机 Antigravity / agy 1.5+ 在 ~/.gemini/ 下维护的登录态文件（无钥匙串弹窗），并在内存中缓存有效凭据；仅当本地文件不存在时才在首次启动或手动刷新时回退读取系统钥匙串（gemini / antigravity）。日常按 15 分钟周期单发 retrieveUserQuotaSummary 低频更新 5H 与 WEEKLY 配额，24 小时持久化缓存套餐/项目/模型目录，切换到“卡片网格”时按需拉取单模型实时明细；支持按需开启 macOS 原生双行富托盘（tray.content），并可自定义低额度告警阈值与预计提前耗尽时的刘海预警。]]></docs>
-  <script apis="sqlite clipboard localStorage sockets"><![CDATA[
+  <docs><![CDATA[纯本地、零网络、零凭据读取。依赖 ~/.gemini/antigravity-cli/statusline_bridge.sh 接收 agy 官方 statusLine 传入的 stdin JSON 并原子写入 ~/.gemini/antigravity-cli/latest_status.json。看板仅读取该本地文件中的 .quota 与 .context_window 等字段，展示 5H/7D 配额余量、重置倒计时、匀速速率标记（Pace Marker 与 ⇡/⇣ 偏差）、消耗预测、上下文窗口用量、缓存命中率、实时输出速率（tokens/s）及本地 SQLite 趋势。]]></docs>
+  <script apis="sqlite clipboard localStorage"><![CDATA[
 /**
- * [INPUT]: 依赖 Metrix.Bar 宿主 $metrix（readFile/readCredential/secret/sqlite/caniuse）、localStorage、cloudflare:sockets TLS 与 Cloud Code API
- * [OUTPUT]: 导出 Metrix.Bar Worker（scheduled/render/event），低频单请求查询配额并渲染 420px 双焦点圆环仪表、匀速刻度 PaceBar、趋势预测、精简模型胶囊、按需双行富托盘（tray.content）及可配置阈值/提前耗尽预警 Notch/Widget
- * [POS]: dashboards/antigravity 唯一看板源文件（v1.4.1），被 Metrix.Bar 直接加载并由 antigravity.test.cjs 做离线单测
+ * [INPUT]: 仅依赖 Metrix.Bar 宿主 $metrix（readFile/files.stat/sqlite/caniuse）、localStorage 与本地 ~/.gemini/antigravity-cli/latest_status.json（零网络、零凭据）
+ * [OUTPUT]: 导出 Metrix.Bar Worker（scheduled/render/event），解析 agy 官方 statusLine 快照并渲染 420px 双焦点 5H/7D 圆环、Pace Marker（轨道刻度 + ⇡/⇣ 偏差）、实时输出 tok/s、上下文窗口卡片、SQLite 趋势、双行富托盘与 Notch/Widget
+ * [POS]: dashboards/antigravity 唯一看板源文件（v2.0.0），由 Metrix.Bar 直接加载并由 antigravity.test.cjs 做离线契约与安全约束测试
  * [PROTOCOL]: Update this header on change, then check GEMINI.md
  */
 // SPDX-License-Identifier: AGPL-3.0-only
-// UI/SQLite/Notch/Widget patterns reference official Metrix.Bar AI dashboards (claude-code.bar & codex.bar, AGPL-3.0-only).
-// Local agy token/Keychain format and daily-cloudcode-pa quota protocol reference cc-switch.
+// Quota pace marker & statusLine payload semantics align with wassim-azi/agy-powerline (MIT).
 
 const h = (type, props, ...children) => ({ type, props: props || {}, children: children.flat(Infinity).filter(c => c !== null && c !== undefined && c !== false) });
 const TX = (text, props) => h("Text", props || {}, String(text));
-const TITLE = "Antigravity";
-const ENDPOINTS = { daily: "https://daily-cloudcode-pa.googleapis.com", prod: "https://cloudcode-pa.googleapis.com" };
-const LOCAL_TOKEN_FILES = ["~/.gemini/jetski-standalone-oauth-token", "~/.gemini/antigravity-cli/antigravity-oauth-token"];
-const DEFAULT_OAUTH_CLIENT_ID = "1071006060591-tmhssin2h21lcre235vtolojh4g403ep.apps.googleusercontent.com";
-const AGY_USER_AGENT = "Metrix.Bar/1.4 (antigravity/cli/1.5.15)";
-const GO_KEYRING_PREFIX = "go-keyring-base64:";
+const TITLE = "AGY Quota", DEFAULT_STATUS_FILE = "~/.gemini/antigravity-cli/latest_status.json", SPEED_STORAGE_KEY = "antigravity.speed.v2";
 const K = { muted: "textMuted", hover: "surfaceHover", press: "surfacePressed", track: "border" };
-const AUTH_MARGIN_MS = 120e3, EXPAND_STALE_MS = 300e3, META_TTL_MS = 24 * 3600e3, H5 = 5 * 3600e3, D7 = 7 * 864e5;
-const CYCLE_SLACK = 15 * 60e3, KEEP_MS = 35 * 864e5, LOW_QUOTA_THRESHOLD = 20, RING = 76;
+const H5 = 5 * 3600e3, D7 = 7 * 864e5, MAX_RESET_MS = 366 * 864e5, CYCLE_SLACK = 15 * 60e3, KEEP_MS = 35 * 864e5;
+const LOW_QUOTA_THRESHOLD = 20, MIN_FORECAST_ELAPSED_MS = 600e3, STALE_FILE_MS = 2 * 3600e3, LIVE_SPEED_MS = 15e3, RING = 76;
 
 // -- 图标与双语文案 --
 const svg = (body, fill = false) => `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" ${fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"'}>${body}</svg>`;
 const BRAND = svg(`<path d="M12 2.5 14.4 9.6 21.5 12 14.4 14.4 12 21.5 9.6 14.4 2.5 12 9.6 9.6Z"/><circle cx="18.5" cy="5.5" r="1.3" fill="currentColor" stroke="none"/>`);
 const ICON = {
-  mark: BRAND, sparkle: svg(`<path d="M12 3 14.2 9.8 21 12 14.2 14.2 12 21 9.8 14.2 3 12 9.8 9.8Z"/>`, true),
+  mark: BRAND,
+  sparkle: svg(`<path d="M12 3 14.2 9.8 21 12 14.2 14.2 12 21 9.8 14.2 3 12 9.8 9.8Z"/>`, true),
   bot: svg(`<rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4M9 13.5h.01M15 13.5h.01M8 4h8"/>`),
   refresh: svg(`<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>`),
   clock: svg(`<circle cx="12" cy="12" r="9.5"/><polyline points="12 6.5 12 12 15.5 14"/>`),
+  bolt: svg(`<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>`),
+  layers: svg(`<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/>`),
   alert: svg(`<circle cx="12" cy="12" r="9.5"/><path d="M12 7.5v5"/><path d="M12 16h.01"/>`),
   copy: svg(`<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>`),
-  chevronDown: svg(`<path d="m6 9 6 6 6-6"/>`), chevronRight: svg(`<path d="m9 6 6 6-6 6"/>`),
 };
 const Icon = (name, size = 14, color = K.muted, extra) => h("Icon", { svg: ICON[name] || ICON.mark, fontSize: size, width: size, height: size, textColor: color, shrink: 0, ...extra });
 
 const STRINGS = {
-  en: { refresh: "Refresh", copySummary: "Copy summary", copied: "Copied {text}", loading: "Loading Antigravity quotas…", failed: "Couldn’t load quotas", reconnect: "Run `agy` to sign in or refresh your token, then retry.", tryAgain: "Try again", noModels: "No active quota buckets were returned for this account.", noMatch: "No models match your search.", searchPlaceholder: "Search model name or ID", viewGrouped: "Grouped", viewGrid: "Grid", modelsCount: "{n} models", trendTitle: "Trend", remaining: "Left", pace: "Pace", forecast: "Forecast", pastCycles: "Past cycles left", pastCount: "Last {n}", runsOut: "Runs out {time}", aheadPace: "+{n}% vs pace", behindPace: "{n}% vs pace", fastBurn: "Fast", exhausted: "Depleted", elapsed: "{n}% elapsed", resets: "Resets {time}", weekShort: "7d", tagRec: "Top", tagUtil: "Util", resetUnknown: "Reset time unknown", resetNow: "Soon", updatedNow: "Updated just now", updatedAgo: "Updated {time} ago", showAll: "Show all {n} models", collapse: "Collapse", weekdays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], months: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], dateFmt: "{month} {day}", authInvalid: "The Antigravity credential data is not valid JSON.", authNoToken: "No access_token or refresh_token found in credentials.", authNotFound: "No local `agy` login found (checked ~/.gemini and Keychain). Run `agy` in Terminal to sign in first.", keychainDenied: "macOS Keychain access was denied (click “Always Allow” in the prompt, or run `agy` once to write ~/.gemini token files).", keychainAccessOrMissing: "No ~/.gemini token found and Keychain could not be read (if prompted click “Always Allow”, or run `agy` in Terminal to sign in).", authFileError: "Cannot read the configured Auth JSON file ({path}): {reason}", tokenExpired: "The access_token has expired. Run `agy` in Terminal to renew it and click Refresh, or set OAuth Client Secret in Inputs.", refreshFailed: "OAuth token refresh failed (HTTP {status}). Run `agy` to sign in again.", expired: "Authentication expired (HTTP {status}). Run `agy` to refresh your login.", rateLimited: "Cloud Code API rate limited this request. Try again shortly.", httpError: "Cloud Code API returned HTTP {status}.", networkError: "Unable to reach Cloud Code API. Check your network or proxy settings.", invalidResp: "Cloud Code API returned an invalid response." },
-  "zh-Hans": { refresh: "刷新", copySummary: "复制额度摘要", copied: "已复制 {text}", loading: "正在加载 Antigravity 模型额度…", failed: "无法加载额度", reconnect: "请在终端运行 `agy` 登录或续期令牌后重试。", tryAgain: "重试", noModels: "当前账号未返回有效配额数据。", noMatch: "没有匹配的模型，请调整搜索关键词。", searchPlaceholder: "搜索模型名称或 ID", viewGrouped: "配额分组", viewGrid: "模型网格", modelsCount: "{n} 个模型", trendTitle: "趋势", remaining: "剩余", pace: "匀速", forecast: "预测", pastCycles: "历史周期期末余量", pastCount: "近 {n} 期", runsOut: "预计 {time} 用完", aheadPace: "较匀速 +{n}%", behindPace: "快于匀速 {n}%", fastBurn: "偏快", exhausted: "已耗尽", elapsed: "时段已过 {n}%", resets: "{time} 重置", weekShort: "周", tagRec: "推荐", tagUtil: "工具", resetUnknown: "重置时间未知", resetNow: "即将重置", updatedNow: "刚刚更新", updatedAgo: "{time}前更新", showAll: "展开全部 {n} 个模型", collapse: "收起", weekdays: ["周日", "周一", "周二", "周三", "周四", "周五", "周六"], months: ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"], dateFmt: "{month}{day}日", authInvalid: "Antigravity 认证数据不是有效的 JSON。", authNoToken: "凭据中未找到 access_token 或 refresh_token。", authNotFound: "本机未找到 agy 登录记录（已检查 ~/.gemini 与系统钥匙串，请先在终端完成 `agy` 登录）。", keychainDenied: "系统钥匙串拒绝访问（请在弹窗点击“始终允许”，或在终端运行一次 `agy` 生成 ~/.gemini 本地登录态）。", keychainAccessOrMissing: "未找到 ~/.gemini 本地登录文件，且系统钥匙串读取失败（若弹出钥匙串窗口请点击“始终允许”；若未登录请先在终端完成 `agy` 登录）。", authFileError: "无法读取指定的认证文件（{path}）：{reason}", tokenExpired: "登录令牌已过期（请在终端运行一次 `agy` 续期后点击右上角刷新，或在设置中配置 OAuth Client Secret）。", refreshFailed: "OAuth 令牌续期失败（HTTP {status}），请重新运行 `agy` 登录。", expired: "登录认证已失效（HTTP {status}），请运行 `agy` 刷新令牌后点击刷新。", rateLimited: "Cloud Code 接口请求受限（HTTP 429），请稍后重试。", httpError: "Cloud Code 接口返回 HTTP {status}。", networkError: "无法连接 Cloud Code 接口，请检查网络或代理设置。", invalidResp: "Cloud Code 接口返回了无法解析的数据。" },
+  en: { refresh: "Refresh", copySummary: "Copy summary", copied: "Copied {text}", loading: "Reading local agy status…", waitingTitle: "Waiting for agy statusLine", waitingBody: "No local snapshot found at {path}. Start or send a message in `agy` so statusline_bridge.sh writes latest_status.json.", failed: "Couldn’t read local status", tryAgain: "Try again", invalidJson: "Local status file is not valid JSON.", readError: "Unable to read {path}: {reason}", noQuota: "No quota buckets found in latest_status.json yet.", speedTitle: "Output Speed", contextTitle: "Context Window", live: "LIVE", last: "LAST", standby: "IDLE", peak: "Peak {v}", waitingTurn: "Waiting for next output", cacheHit: "Cache {n}%", over200k: ">200K", sessionIo: "{in}↑ {out}↓", trendTitle: "Quota Trend", remaining: "Left", pace: "Pace", forecast: "Forecast", pastCycles: "Past cycles left", pastCount: "Last {n}", runsOut: "Runs out ~{time}", onPace: "On pace", exhausted: "Depleted", disabled: "Disabled", elapsedTip: "Window {e}% elapsed · Even pace {p}% left", resetUnknown: "Reset unknown", resetNow: "Soon", updatedNow: "Updated just now", updatedAgo: "Updated {time} ago", stale: "Stale", localBadge: "Local · latest_status.json", weekdays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], months: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], dateFmt: "{month} {day}", states: { idle: "Idle", working: "Working", tool_use: "Tool use", reviewing: "Reviewing", authenticating: "Auth", initializing: "Init", error: "Error" } },
+  "zh-Hans": { refresh: "刷新", copySummary: "复制状态摘要", copied: "已复制 {text}", loading: "正在读取本地 agy 状态快照…", waitingTitle: "等待 agy 写入状态快照", waitingBody: "尚未检测到 {path}。请启动或在终端中使用 `agy`，由 statusline_bridge.sh 自动写入 latest_status.json。", failed: "无法读取本地状态文件", tryAgain: "重试", invalidJson: "本地状态文件不是有效的 JSON 对象。", readError: "无法读取 {path}：{reason}", noQuota: "latest_status.json 中暂未包含配额桶数据。", speedTitle: "输出速率", contextTitle: "上下文窗口", live: "实时", last: "上次", standby: "待机", peak: "峰值 {v}", waitingTurn: "等待下次模型输出", cacheHit: "缓存 {n}%", over200k: ">200K", sessionIo: "{in}↑ {out}↓", trendTitle: "配额趋势", remaining: "剩余", pace: "匀速", forecast: "预测", pastCycles: "历史周期期末余量", pastCount: "近 {n} 期", runsOut: "预计 ~{time} 用完", onPace: "节奏持平", exhausted: "已耗尽", disabled: "已停用", elapsedTip: "周期已过 {e}% · 匀速目标余量 {p}%", resetUnknown: "重置时间未知", resetNow: "即将重置", updatedNow: "刚刚更新", updatedAgo: "{time}前更新", stale: "较久未更新", localBadge: "纯本地 · latest_status.json", weekdays: ["周日", "周一", "周二", "周三", "周四", "周五", "周六"], months: ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"], dateFmt: "{month}{day}日", states: { idle: "空闲", working: "生成中", tool_use: "调用工具", reviewing: "审阅中", authenticating: "认证中", initializing: "初始化", error: "异常" } },
 };
 const T = STRINGS[(() => { for (const tag of (typeof navigator !== "undefined" && navigator.languages) || []) { if (String(tag).toLowerCase().startsWith("zh")) return "zh-Hans"; if (String(tag).toLowerCase().startsWith("en")) return "en"; } return "zh-Hans"; })()];
 const fill = (s, v) => String(s).replace(/\{(\w+)\}/g, (_, k) => (v && v[k] != null ? String(v[k]) : ""));
 
-// -- 格式化、语义色与短标签 --
-const finite = v => typeof v === "number" && Number.isFinite(v), clampPct = v => Math.max(0, Math.min(100, Math.round(v))), pctText = v => (finite(v) ? `${clampPct(v)}%` : "—");
+// -- 基础数值、时间与速率格式化 --
+const finite = v => typeof v === "number" && Number.isFinite(v);
+const finiteNum = v => (v === null || v === undefined || typeof v === "boolean" || (typeof v === "string" && !v.trim()) ? NaN : Number(v));
+const nonNegInt = v => { const n = finiteNum(v); return Number.isFinite(n) && n > 0 && n <= Number.MAX_SAFE_INTEGER ? Math.floor(n) : 0; };
+const clampPct = v => Math.max(0, Math.min(100, Math.round(v)));
+const pctText = v => (finite(v) ? `${clampPct(v)}%` : "—"), pctExact = v => (finite(v) ? `${Math.max(0, Math.min(100, v)).toFixed(1)}%` : "—");
 const effectiveThreshold = () => { const raw = inputs.lowQuotaThreshold; if (raw === undefined || raw === null || raw === "") return LOW_QUOTA_THRESHOLD; const n = Number(raw); return Number.isFinite(n) ? Math.max(0, Math.min(95, Math.round(n))) : LOW_QUOTA_THRESHOLD; };
-const quotaTone = v => (!finite(v) ? "textMuted" : v <= 10 ? "danger" : v <= Math.max(30, effectiveThreshold()) ? "warning" : "success"), widgetTone = v => (!finite(v) ? "secondary" : v <= 10 ? "error" : v <= Math.max(30, effectiveThreshold()) ? "warning" : "success");
+const quotaTone = v => (!finite(v) ? "textMuted" : v <= 10 ? "danger" : v <= Math.max(30, effectiveThreshold()) ? "warning" : "success");
+const widgetTone = v => (!finite(v) ? "secondary" : v <= 10 ? "error" : v <= Math.max(30, effectiveThreshold()) ? "warning" : "success");
+const contextTone = ctx => (!ctx || !ctx.hasContext ? "textMuted" : ctx.exceeds200k || ctx.usedPct >= 90 ? "danger" : ctx.usedPct >= 70 ? "warning" : "accent");
+const widgetContextTone = ctx => (!ctx || !ctx.hasContext ? "secondary" : ctx.exceeds200k || ctx.usedPct >= 90 ? "error" : ctx.usedPct >= 70 ? "warning" : "accent");
 const pad2 = n => String(n).padStart(2, "0"), hhmm = d => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`, dateOf = d => fill(T.dateFmt, { month: T.months[d.getMonth()], day: d.getDate() });
 const formatResetStamp = ms => { if (!finite(ms)) return T.resetUnknown; const d = new Date(ms); return `${d.getFullYear()}/${pad2(d.getMonth() + 1)}/${pad2(d.getDate())} ${hhmm(d)}:${pad2(d.getSeconds())}`; };
 const formatShortReset = (ms, now = Date.now()) => { if (!finite(ms)) return "—"; const d = new Date(ms); return ms - now < 864e5 ? hhmm(d) : `${T.weekdays[d.getDay()]} ${hhmm(d)}`; };
 const formatCountdown = (ms, now = Date.now()) => { if (!finite(ms)) return "—"; const diff = ms - now; if (diff <= 0) return T.resetNow; const m = Math.floor(diff / 60e3), d = Math.floor(m / 1440), hr = Math.floor((m % 1440) / 60), mn = m % 60; return d > 0 ? (hr > 0 ? `${d}d ${hr}h` : `${d}d`) : hr > 0 ? (mn > 0 ? `${hr}h ${mn}m` : `${hr}h`) : `${Math.max(1, mn)}m`; };
 const formatUpdated = (ts, now = Date.now()) => { if (!ts) return ""; const s = Math.max(0, Math.floor((now - ts) / 1000)); return s < 45 ? T.updatedNow : fill(T.updatedAgo, { time: s < 3600 ? `${Math.floor(s / 60)}m` : s < 86400 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s / 86400)}d` }); };
-const shortModelLabel = m => { const raw = String((m && (m.displayName || m.id)) || "").trim(); return raw ? raw.replace(/^Gemini\s+4\s+/i, "").replace(/^Gemini\s+(?=\d)/i, "").replace(/^Claude\s+/i, "").replace(/\s*\(([^)]+)\)\s*/g, " $1 ").replace(/\s+Preview$/i, "").replace(/\s+/g, " ").trim() || raw : ""; };
-const shortBucketChip = b => { const fam = b.family === "gemini" ? "Gem" : (b.family === "claude" || b.family === "gpt") ? "C&G" : shortGroupName(b.groupTitle).slice(0, 5), lbl = String(b.label || "").toUpperCase(); return `${fam} ${lbl.includes("ARGON") ? (T.weekShort === "周" ? "Arg周" : "Arg7d") : lbl.includes("WEEK") ? T.weekShort : lbl.includes("5H") ? "5H" : b.label}`.trim(); };
-const parseTimestamp = raw => { if (raw == null || raw === "") return NaN; if (typeof raw === "number" && Number.isFinite(raw)) return raw < 1e12 ? raw * 1000 : raw; if (typeof raw === "string") { const s = raw.trim(); if (/^\d+(\.\d+)?$/.test(s)) { const n = Number(s); return n < 1e12 ? n * 1000 : n; } const p = Date.parse(s); return Number.isFinite(p) ? p : NaN; } return NaN; };
-const decodeBase64Utf8 = b64 => { const bin = atob(String(b64 || "").replace(/\s+/g, "")), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); return typeof TextDecoder === "function" ? new TextDecoder().decode(bytes) : bin; };
-const jwtEmail = idToken => { const part = typeof idToken === "string" ? idToken.split(".")[1] : ""; if (!part) return ""; try { const c = JSON.parse(decodeBase64Utf8(part.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((part.length + 3) % 4))); return typeof c.email === "string" ? c.email.trim() : ""; } catch { return ""; } };
+const formatTokens = n => { const v = Number(n); if (!Number.isFinite(v) || v <= 0) return "0"; return v >= 999950 ? `${(v / 1e6).toFixed(1)}M` : v >= 1000 ? `${(v / 1e3).toFixed(1)}K` : String(Math.round(v)); };
+const formatTps = v => (!finite(v) || v <= 0 ? "—" : v >= 1000 ? `${(v / 1000).toFixed(1)}K tok/s` : v >= 100 ? `${Math.round(v)} tok/s` : `${v.toFixed(1)} tok/s`);
+const formatTpsShort = v => (!finite(v) || v <= 0 ? "" : v >= 1000 ? `${(v / 1000).toFixed(1)}Kt/s` : v >= 100 ? `${Math.round(v)}t/s` : `${v.toFixed(0)}t/s`);
+const formatUsd = v => { const n = finiteNum(v); return !Number.isFinite(n) || n <= 0 ? "" : n < 0.01 ? `$${n.toFixed(4)}` : `$${n.toFixed(2)}`; };
+const formatPlan = raw => String(raw || "").trim().replace(/^google\s+(?=ai\s+\S)/i, "");
+const isMissingErr = msg => /enoent|no such file|not found|does not exist|cannot find|不存在|未找到/i.test(String(msg || ""));
 
-// -- 凭据解析、内存缓存（防钥匙串高频弹窗）与精确异常诊断 --
-function decodeCredentialPayload(raw) {
-  const trimmed = String(raw || "").trim(), jsonText = trimmed.startsWith(GO_KEYRING_PREFIX) ? decodeBase64Utf8(trimmed.slice(GO_KEYRING_PREFIX.length)) : trimmed;
-  let doc; try { doc = JSON.parse(jsonText); } catch { throw new Error(T.authInvalid); }
-  if (!doc || typeof doc !== "object") throw new Error(T.authInvalid); return doc;
-}
-function normalizeAccount(entry, idx) {
-  if (!entry || typeof entry !== "object") return null;
-  const cred = entry.credential && typeof entry.credential === "object" ? entry.credential : entry;
-  const nested = cred.token || cred.tokens || cred.credentials || cred.oauth || {};
-  const pick = (...vals) => { for (const v of vals) if (typeof v === "string" && v.trim()) return v.trim(); return ""; };
-  const accessToken = pick(cred.access_token, cred.accessToken, nested.access_token, nested.accessToken);
-  const refreshToken = pick(cred.refresh_token, cred.refreshToken, nested.refresh_token, nested.refreshToken);
-  if (!accessToken && !refreshToken) return null;
-  const projectObj = cred.cloudaicompanionProject || cred.project || entry.project || nested.project;
-  const projectId = pick(entry.project_id, entry.projectId, cred.project_id, cred.projectId, typeof projectObj === "string" ? projectObj : projectObj && projectObj.id, nested.project_id, nested.projectId);
-  const expiresAt = parseTimestamp(cred.expiry ?? nested.expiry ?? cred.expires_at ?? cred.expiresAt ?? cred.expired ?? cred.expiry_date ?? cred.expiryDate ?? nested.expires_at ?? nested.expiresAt ?? nested.expired ?? nested.expiry_date ?? nested.expiryDate);
-  const idToken = pick(cred.id_token, cred.idToken, nested.id_token, nested.idToken);
-  const email = pick(entry.email, cred.email, cred.id_token_email, entry.account, entry.userEmail, nested.email) || jwtEmail(idToken);
-  const clientId = pick(cred.client_id, cred.clientId, nested.client_id, nested.clientId), clientSecret = pick(cred.client_secret, cred.clientSecret, nested.client_secret, nested.clientSecret);
-  const label = email || projectId || `Account #${idx + 1}`, key = email || entry.sub || projectId || (refreshToken ? `rt:${refreshToken.slice(-8)}` : `at:${accessToken.slice(-8)}`);
-  return { key, label, email, accessToken, refreshToken, expiresAt, projectId, clientId, clientSecret };
-}
-function parseAuthJSON(raw) {
-  const doc = decodeCredentialPayload(raw), list = [];
-  let defaultIdx = 0;
-  const pushAll = arr => arr.forEach((item, i) => { const a = normalizeAccount(item, i); if (a) list.push(a); });
-  if (Array.isArray(doc)) pushAll(doc);
-  else if (Array.isArray(doc.accounts)) {
-    pushAll(doc.accounts);
-    if (Number.isInteger(doc.activeIndex) && doc.activeIndex >= 0 && doc.activeIndex < list.length) defaultIdx = doc.activeIndex;
-    else if (typeof doc.activeEmail === "string") { const found = list.findIndex(a => a.email === doc.activeEmail); if (found >= 0) defaultIdx = found; }
-  } else if (doc.accounts && typeof doc.accounts === "object") pushAll(Object.values(doc.accounts));
-  else { const single = normalizeAccount(doc, 0); if (single) list.push(single); }
-  if (!list.length) throw new Error(T.authNoToken);
-  return { accounts: list, defaultIdx };
-}
+// -- 配额桶与上下文解析（对齐 agy 1.5.x statusLine JSON 与 agy-powerline 约定） --
+const KNOWN_BUCKETS = {
+  "gemini-5h": { family: "gemini", groupTitle: "Gemini Models", shortGroup: "Gemini", label: "5H", spanMs: H5, windowRank: 0 },
+  "gemini-weekly": { family: "gemini", groupTitle: "Gemini Models", shortGroup: "Gemini", label: "7D", spanMs: D7, windowRank: 1 },
+  "3p-5h": { family: "claude", groupTitle: "Claude & 3P", shortGroup: "Claude & 3P", label: "5H", spanMs: H5, windowRank: 0 },
+  "3p-weekly": { family: "claude", groupTitle: "Claude & 3P", shortGroup: "Claude & 3P", label: "7D", spanMs: D7, windowRank: 1 },
+};
+const inferFamily = s => { const low = String(s || "").toLowerCase(); return /claude|opus|sonnet|haiku|^3p[-_]?|\b3p\b|gpt|openai/.test(low) ? "claude" : /gemini|orchestrator|hydrogen|neon|carbon|argon|flash/.test(low) ? "gemini" : "other"; };
+const familyGroupTitle = f => (f === "gemini" ? "Gemini Models" : f === "claude" ? "Claude & 3P" : "Quota");
+const familyShortTitle = f => (f === "gemini" ? "Gemini" : f === "claude" ? "Claude & 3P" : "Quota");
+const prettifyId = id => String(id).split(/[-_]+/).filter(Boolean).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
 
-let cachedAuth = null, keychainTried = false, forceCredReload = false;
-const tokenCache = new Map(), emailCache = new Map();
-const authInputsSig = () => `${String(inputs.authFile || "").trim()}|${inputs.accountIndex ?? 0}`;
-const isMissingErr = msg => /enoent|no such file|not found|does not exist|cannot find|item could not be found|-25300|不存在|未找到/i.test(msg);
-const isDeniedErr = msg => /eacces|eperm|denied|permission|authoriz|not allowed|canceled|cancelled|-128|-25293|拒绝|权限/i.test(msg);
-
-async function readSecretCompat(name) {
-  if (typeof $metrix.secret !== "function") return "";
-  try { const v = await Promise.resolve($metrix.secret(name)); return typeof v === "string" ? v.trim() : ""; } catch { return ""; }
-}
-const pickTargetAccount = parsed => { const idx = activeIdx !== null && activeIdx >= 0 && activeIdx < parsed.accounts.length ? activeIdx : parsed.defaultIdx; return parsed.accounts[idx] || parsed.accounts[0]; };
-function storeCachedAuth(parsed, source) {
-  const acct = pickTargetAccount(parsed), cachedTok = acct && tokenCache.get(acct.key);
-  cachedAuth = { sig: authInputsSig(), parsed, expiresAt: cachedTok && finite(cachedTok.expiresAt) ? cachedTok.expiresAt : (acct ? acct.expiresAt : NaN), source };
-  forceCredReload = false;
-  return parsed;
-}
-function classifyKeychainError(kcErr, customPath, customErr, localParseErr) {
-  if (localParseErr) return localParseErr;
-  if (customPath && customErr) {
-    const m = String(customErr.message || customErr);
-    if (m === T.authInvalid || m === T.authNoToken) return customErr;
-    if (!isMissingErr(m)) return new Error(fill(T.authFileError, { path: customPath, reason: m.slice(0, 80) }));
+function resolveBucketResetMs(entry, fileMs) {
+  if (typeof entry.reset_time === "string" && entry.reset_time.trim()) {
+    const parsed = Date.parse(entry.reset_time);
+    if (Number.isFinite(parsed) && parsed > 86400e3 && parsed - fileMs <= MAX_RESET_MS) return parsed;
   }
-  const msg = String((kcErr && kcErr.message) || kcErr || "");
-  if (isDeniedErr(msg)) return new Error(T.keychainDenied);
-  if (customPath && customErr) return new Error(fill(T.authFileError, { path: customPath, reason: String(customErr.message || customErr).slice(0, 80) }));
-  return new Error(isMissingErr(msg) ? T.authNotFound : T.keychainAccessOrMissing);
+  const sec = finiteNum(entry.reset_in_seconds);
+  return Number.isFinite(sec) && sec > 0 && sec * 1000 <= MAX_RESET_MS ? fileMs + sec * 1000 : NaN;
 }
 
-async function readAuthAccounts(manual = false) {
-  const now = Date.now(), sig = authInputsSig();
-  if (cachedAuth && cachedAuth.sig !== sig) { cachedAuth = null; keychainTried = false; }
-  if (cachedAuth && !forceCredReload) {
-    const acct = pickTargetAccount(cachedAuth.parsed), tok = acct && tokenCache.get(acct.key), exp = tok && finite(tok.expiresAt) ? tok.expiresAt : cachedAuth.expiresAt;
-    if (!finite(exp) || exp - now > AUTH_MARGIN_MS) return cachedAuth.parsed;
+function parseQuotaBuckets(doc, fileMs) {
+  const rawQuota = doc && doc.quota && typeof doc.quota === "object" && !Array.isArray(doc.quota) ? doc.quota : {}, list = [];
+  for (const [id, entry] of Object.entries(rawQuota)) {
+    if (!entry || typeof entry !== "object") continue;
+    const frac = finiteNum(entry.remaining_fraction), pct = finiteNum(entry.remaining_percentage);
+    const leftPct = Number.isFinite(frac) ? Math.max(0, Math.min(100, frac * 100)) : Number.isFinite(pct) ? Math.max(0, Math.min(100, pct)) : NaN;
+    if (!Number.isFinite(leftPct)) continue;
+    const known = KNOWN_BUCKETS[id], family = known ? known.family : inferFamily(id);
+    const is5h = known ? known.spanMs === H5 : /(?:^|[-_])5h(?:$|[-_])/i.test(id), is7d = known ? known.spanMs === D7 : /weekly|7d/i.test(id);
+    const spanMs = known ? known.spanMs : (is5h ? H5 : is7d ? D7 : 0), label = known ? known.label : (is5h ? "5H" : is7d ? "7D" : prettifyId(id).toUpperCase());
+    const windowRank = known ? known.windowRank : (is5h ? 0 : is7d ? 1 : 2);
+    const groupTitle = known ? known.groupTitle : familyGroupTitle(family), shortGroup = known ? known.shortGroup : familyShortTitle(family);
+    list.push({ id, key: id, family, groupTitle, shortGroup, label, title: `${shortGroup} · ${label}`, seriesKey: `bucket:${id}`, windowRank, leftPct, resetMs: resolveBucketResetMs(entry, fileMs), spanMs, disabled: entry.disabled === true });
   }
-  const secRaw = await readSecretCompat("credentialsJSON");
-  if (secRaw) return storeCachedAuth(parseAuthJSON(secRaw), "secret");
-
-  const customPath = String(inputs.authFile || "").trim();
-  let customErr = null;
-  if (customPath) {
-    try { const raw = await $metrix.readFile(customPath); if (raw && raw.trim()) return storeCachedAuth(parseAuthJSON(raw), "custom-file"); }
-    catch (e) { if (e && (e.message === T.authInvalid || e.message === T.authNoToken)) throw e; customErr = e; }
-  }
-  let bestLocal = null, localParseErr = null;
-  for (const p of LOCAL_TOKEN_FILES) {
-    try {
-      const raw = await $metrix.readFile(p);
-      if (!raw || !raw.trim()) continue;
-      const parsed = parseAuthJSON(raw), acct = pickTargetAccount(parsed), rank = finite(acct.expiresAt) ? acct.expiresAt : 1;
-      if (!bestLocal || rank > bestLocal.rank) bestLocal = { parsed, expiresAt: acct.expiresAt, rank };
-    } catch (e) { const m = String((e && e.message) || e || ""); if (m === T.authInvalid || m === T.authNoToken) localParseErr = e; }
-  }
-  if (bestLocal && (!finite(bestLocal.expiresAt) || bestLocal.expiresAt > now || !manual)) return storeCachedAuth(bestLocal.parsed, "local-file");
-
-  if (typeof $metrix.readCredential === "function" && (!keychainTried || manual)) {
-    keychainTried = true;
-    try { const raw = await $metrix.readCredential("gemini", "antigravity"); if (raw && raw.trim()) return storeCachedAuth(parseAuthJSON(raw), "keychain"); }
-    catch (kcErr) {
-      if (kcErr && (kcErr.message === T.authInvalid || kcErr.message === T.authNoToken)) throw kcErr;
-      if (bestLocal) return storeCachedAuth(bestLocal.parsed, "local-file");
-      throw classifyKeychainError(kcErr, customPath, customErr, localParseErr);
+  if (inputs.zeroFiveHourWhenWeeklyEmpty === true) {
+    for (const fam of ["gemini", "claude"]) {
+      const wk = list.find(b => b.family === fam && b.spanMs === D7 && !b.disabled);
+      if (wk && wk.leftPct <= 0) { const fh = list.find(b => b.family === fam && b.spanMs === H5); if (fh) { fh.leftPct = 0; fh.disabled = false; } }
     }
   }
-  if (bestLocal) return storeCachedAuth(bestLocal.parsed, "local-file");
-  if (customPath && customErr) throw new Error(fill(T.authFileError, { path: customPath, reason: String(customErr.message || customErr).slice(0, 80) }));
-  if (localParseErr) throw localParseErr;
-  throw new Error(keychainTried ? T.keychainAccessOrMissing : T.authNotFound);
-}
-
-async function refreshAccessToken(account) {
-  const clientId = account.clientId || String(inputs.oauthClientId || "").trim() || DEFAULT_OAUTH_CLIENT_ID;
-  const clientSecret = account.clientSecret || (await readSecretCompat("oauthClientSecret"));
-  if (!account.refreshToken || !clientId || !clientSecret) throw new Error(T.tokenExpired);
-  const body = new URLSearchParams({ grant_type: "refresh_token", refresh_token: account.refreshToken, client_id: clientId, client_secret: clientSecret });
-  let res; try { res = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" }, body: body.toString() }); } catch { throw new Error(T.networkError); }
-  const text = await res.text(); if (!res.ok) throw new Error(fill(T.refreshFailed, { status: res.status }));
-  let parsed; try { parsed = JSON.parse(text); } catch { throw new Error(T.invalidResp); }
-  if (!parsed || typeof parsed.access_token !== "string" || !parsed.access_token) throw new Error(T.invalidResp);
-  const next = { accessToken: parsed.access_token, expiresAt: Date.now() + (Number(parsed.expires_in) || 3600) * 1000 };
-  tokenCache.set(account.key, next);
-  if (cachedAuth) cachedAuth.expiresAt = next.expiresAt;
-  return next.accessToken;
-}
-async function resolveAccessToken(account, forceRefresh = false) {
-  const now = Date.now(), cached = tokenCache.get(account.key);
-  if (!forceRefresh) {
-    if (cached && cached.accessToken && (!finite(cached.expiresAt) || cached.expiresAt - now > AUTH_MARGIN_MS)) return cached.accessToken;
-    if (account.accessToken && (!finite(account.expiresAt) || account.expiresAt - now > AUTH_MARGIN_MS)) return account.accessToken;
+  const active = list.filter(b => !b.disabled), visible = inputs.showDisabledBuckets === true ? list : (active.length ? active : list);
+  const famOrder = { gemini: 0, claude: 1, other: 2 }, byFamily = new Map();
+  for (const b of visible) {
+    if (!byFamily.has(b.family)) byFamily.set(b.family, { key: `grp-${b.family}`, family: b.family, title: b.groupTitle, shortTitle: b.shortGroup, buckets: [] });
+    byFamily.get(b.family).buckets.push(b);
   }
-  const notYetExpired = !forceRefresh && ((cached && cached.accessToken && finite(cached.expiresAt) && cached.expiresAt > now) || (account.accessToken && (!finite(account.expiresAt) || account.expiresAt > now)));
-  if (account.refreshToken) { try { return await refreshAccessToken(account); } catch (e) { if (notYetExpired) return (cached && cached.accessToken) || account.accessToken; throw e; } }
-  if (notYetExpired) return (cached && cached.accessToken) || account.accessToken;
-  throw new Error(T.tokenExpired);
-}
-async function fetchUserEmail(accessToken, key) {
-  if (emailCache.has(key)) return emailCache.get(key);
-  const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 3000);
-  try {
-    const res = await fetch("https://openidconnect.googleapis.com/v1/userinfo", { signal: controller.signal, headers: { Authorization: `Bearer ${accessToken}`, Accept: "application/json" } });
-    if (!res.ok) return "";
-    const mail = String((JSON.parse(await res.text()) || {}).email || "").trim();
-    if (mail) emailCache.set(key, mail);
-    return mail;
-  } catch { return ""; } finally { clearTimeout(timer); }
+  const groups = [...byFamily.values()].sort((a, b) => (famOrder[a.family] ?? 9) - (famOrder[b.family] ?? 9));
+  for (const g of groups) { g.buckets.sort((a, b) => a.windowRank - b.windowRank || a.id.localeCompare(b.id)); g.leftPct = Math.min(...g.buckets.map(b => b.leftPct)); }
+  return { allBuckets: list, activeBuckets: active.slice().sort((a, b) => a.leftPct - b.leftPct || a.windowRank - b.windowRank || a.id.localeCompare(b.id)), groups };
 }
 
-// -- 24h 元数据持久化缓存与端点黏性控制 --
+function parseContextWindow(doc) {
+  const cw = doc && doc.context_window && typeof doc.context_window === "object" ? doc.context_window : null;
+  if (!cw) return { hasContext: false, usedPct: 0, remainingPct: 100, windowSize: 0, usedTokens: 0, totalInput: 0, totalOutput: 0, curInput: 0, curOutput: 0, cacheRead: 0, cacheCreate: 0, cacheHitPct: null, exceeds200k: false };
+  const windowSize = nonNegInt(cw.context_window_size), cur = cw.current_usage && typeof cw.current_usage === "object" ? cw.current_usage : {};
+  const curInput = nonNegInt(cur.input_tokens), curOutput = nonNegInt(cur.output_tokens), cacheRead = nonNegInt(cur.cache_read_input_tokens), cacheCreate = nonNegInt(cur.cache_creation_input_tokens);
+  const rawUsed = finiteNum(cw.used_percentage), rawRem = finiteNum(cw.remaining_percentage);
+  const usedPct = Number.isFinite(rawUsed) ? Math.max(0, Math.min(100, rawUsed)) : Number.isFinite(rawRem) ? Math.max(0, Math.min(100, 100 - rawRem)) : windowSize > 0 ? Math.max(0, Math.min(100, ((curInput + cacheRead + cacheCreate) * 100) / windowSize)) : 0;
+  const usedTokens = windowSize > 0 ? Math.round((usedPct * windowSize) / 100) : (curInput + cacheRead + cacheCreate), cacheTotal = cacheRead + curInput;
+  return { hasContext: true, usedPct, remainingPct: Math.max(0, 100 - usedPct), windowSize, usedTokens, totalInput: nonNegInt(cw.total_input_tokens), totalOutput: nonNegInt(cw.total_output_tokens), curInput, curOutput, cacheRead, cacheCreate, cacheHitPct: cacheTotal > 0 ? Math.round((cacheRead * 100) / cacheTotal) : null, exceeds200k: doc.exceeds_200k_tokens === true };
+}
+
+// -- 实时输出速率（x tokens/s）跟踪器：纯本地增量测算 + 持久化 --
 const readJsonStorage = key => { try { const r = localStorage.getItem(key); return r ? JSON.parse(r) : null; } catch { return null; } };
 const writeJsonStorage = (key, val) => { try { localStorage.setItem(key, JSON.stringify(val)); } catch {} };
-const readAccountMeta = accountKey => { const m = readJsonStorage(`antigravity.meta.${accountKey}`); return m && finite(m.ts) && Date.now() - m.ts < META_TTL_MS ? m : null; };
-function targetOrigins() {
-  const p = String(inputs.endpoint || "auto");
-  if (p === "prod") return [ENDPOINTS.prod];
-  if (p === "daily") return [ENDPOINTS.daily];
-  const sticky = readJsonStorage("antigravity.origin");
-  return sticky && (sticky.origin === ENDPOINTS.daily || sticky.origin === ENDPOINTS.prod) && finite(sticky.ts) && Date.now() - sticky.ts < META_TTL_MS ? [sticky.origin] : [ENDPOINTS.daily, ENDPOINTS.prod];
-}
+const createEmptySpeed = () => ({ convId: "", lastState: "", lastFileMs: 0, lastOutTotal: 0, lastCurOut: 0, burstStartMs: 0, burstStartOut: 0, samples: [], currentTps: null, peakTps: null, lastTurnOut: 0, lastTurnSec: 0, measuredAt: 0, live: false, history: [] });
+let speed = (() => { const saved = readJsonStorage(SPEED_STORAGE_KEY); return saved && typeof saved === "object" ? { ...createEmptySpeed(), ...saved, live: false, samples: Array.isArray(saved.samples) ? saved.samples.slice(-24) : [], history: Array.isArray(saved.history) ? saved.history.slice(-24) : [] } : createEmptySpeed(); })();
 
-// -- Cloud Code Assist TLS 传输与模型配额解析 --
-function concatBytes(chunks) { let t = 0, o = 0; for (const c of chunks) t += c.length; const out = new Uint8Array(t); for (const c of chunks) { out.set(c, o); o += c.length; } return out; }
-function findSequence(buf, seq, from = 0) { outer: for (let i = from; i <= buf.length - seq.length; i++) { for (let j = 0; j < seq.length; j++) if (buf[i + j] !== seq[j]) continue outer; return i; } return -1; }
-function decodeChunkedBytes(buf) {
-  const crlf = [13, 10], parts = [], dec = new TextDecoder();
-  let pos = 0, complete = false;
-  while (pos < buf.length) {
-    const end = findSequence(buf, crlf, pos);
-    if (end < 0) break;
-    const size = parseInt(dec.decode(buf.subarray(pos, end)).split(";")[0].trim(), 16);
-    if (!Number.isFinite(size) || size < 0) break;
-    if (size === 0) { if (findSequence(buf, crlf, end + 2) >= 0) complete = true; break; }
-    pos = end + 2; if (pos + size + 2 > buf.length) break;
-    parts.push(buf.subarray(pos, pos + size)); pos += size + 2;
+function updateSpeedTracker(doc, ctx, fileMs, now = Date.now()) {
+  const convId = String(doc.conversation_id || doc.session_id || (doc.workspace && doc.workspace.project_dir) || "default");
+  const state = String(doc.agent_state || "").toLowerCase(), totalOut = ctx.totalOutput, curOut = ctx.curOutput;
+  if (speed.convId === convId && speed.lastFileMs === fileMs && speed.lastOutTotal === totalOut && speed.lastCurOut === curOut && speed.lastState === state) {
+    speed.live = state === "working" && now - fileMs < LIVE_SPEED_MS;
+    return speed;
   }
-  return { bytes: concatBytes(parts), complete };
-}
-function parseHttpBytes(raw) {
-  const sep = findSequence(raw, [13, 10, 13, 10]), dec = new TextDecoder();
-  if (sep < 0) throw new Error(T.invalidResp);
-  const lines = dec.decode(raw.subarray(0, sep)).split("\r\n"), m = /^HTTP\/\d(?:\.\d)?\s+(\d{3})/.exec(lines[0] || "");
-  if (!m) throw new Error(T.invalidResp);
-  const headers = {};
-  for (let i = 1; i < lines.length; i++) { const idx = lines[i].indexOf(":"); if (idx > 0) headers[lines[i].slice(0, idx).trim().toLowerCase()] = lines[i].slice(idx + 1).trim(); }
-  let bodyBytes = raw.subarray(sep + 4), complete = false;
-  if ((headers["transfer-encoding"] || "").toLowerCase().includes("chunked")) ({ bytes: bodyBytes, complete } = decodeChunkedBytes(bodyBytes));
-  else if (headers["content-length"] !== undefined) { const cl = Number(headers["content-length"]); if (Number.isFinite(cl) && bodyBytes.length >= cl) { bodyBytes = bodyBytes.subarray(0, cl); complete = true; } }
-  return { status: Number(m[1]), text: dec.decode(bodyBytes), complete };
-}
-let socketsConnect = undefined;
-async function postViaTlsSocket(origin, method, accessToken, payload) {
-  if (socketsConnect === undefined) {
-    socketsConnect = null;
-    try { if (typeof $metrix.caniuse === "function" && (await $metrix.caniuse("sockets"))) { const mod = await import("cloudflare:sockets"); if (mod && typeof mod.connect === "function") socketsConnect = mod.connect; } } catch {}
+  const convChanged = Boolean(speed.convId) && speed.convId !== convId, counterReset = totalOut < speed.lastOutTotal;
+  if (!speed.convId || convChanged || counterReset) {
+    speed = { ...createEmptySpeed(), convId, lastState: state, lastFileMs: fileMs, lastOutTotal: totalOut, lastCurOut: curOut, burstStartMs: state === "working" ? fileMs : 0, burstStartOut: totalOut, samples: [{ ts: fileMs, out: totalOut }], currentTps: convChanged ? speed.currentTps : null, measuredAt: convChanged ? speed.measuredAt : 0, history: convChanged ? speed.history : [], live: state === "working" && now - fileMs < LIVE_SPEED_MS };
+    writeJsonStorage(SPEED_STORAGE_KEY, speed);
+    return speed;
   }
-  if (!socketsConnect) return null;
-  const hostname = new URL(origin).hostname, enc = new TextEncoder(), bodyBytes = enc.encode(JSON.stringify(payload || {}));
-  const reqHead = `POST /v1internal:${method} HTTP/1.1\r\nHost: ${hostname}\r\nAuthorization: Bearer ${accessToken}\r\nUser-Agent: ${AGY_USER_AGENT}\r\nContent-Type: application/json\r\nAccept: application/json\r\nAccept-Encoding: identity\r\nContent-Length: ${bodyBytes.length}\r\nConnection: close\r\n\r\n`;
-  const sock = socketsConnect({ hostname, port: 443 }, { secureTransport: "on" }), timer = setTimeout(() => { try { sock.close(); } catch {} }, 6000);
-  try {
-    await sock.opened;
-    const writer = sock.writable.getWriter(); await writer.write(concatBytes([enc.encode(reqHead), bodyBytes])); writer.releaseLock();
-    const reader = sock.readable.getReader(), chunks = [];
-    let total = 0;
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      if (value) {
-        const chunk = value instanceof Uint8Array ? value : new Uint8Array(value);
-        if ((total += chunk.length) > 8 * 1024 * 1024) throw new Error(T.invalidResp);
-        chunks.push(chunk);
-        const joined = concatBytes(chunks);
-        if (findSequence(joined, [13, 10, 13, 10]) >= 0) { const parsed = parseHttpBytes(joined); if (parsed.complete) return parsed; }
+  if (speed.lastState !== "working" && state === "working" && totalOut === speed.lastOutTotal) {
+    speed.burstStartMs = fileMs; speed.burstStartOut = totalOut; speed.samples = [{ ts: fileMs, out: totalOut }];
+  }
+  const deltaOut = totalOut - speed.lastOutTotal;
+  if (deltaOut > 0) {
+    let base = null;
+    if (speed.samples.length >= 2) base = speed.samples.find(s => s.ts >= fileMs - 6000 && fileMs - s.ts >= 250 && totalOut > s.out) || speed.samples[0];
+    if (!base && speed.burstStartMs > 0 && fileMs > speed.burstStartMs && totalOut > speed.burstStartOut) base = { ts: speed.burstStartMs, out: speed.burstStartOut };
+    if (!base && speed.lastFileMs > 0 && fileMs > speed.lastFileMs) base = { ts: speed.lastFileMs, out: speed.lastOutTotal };
+    if (base && fileMs > base.ts) {
+      const dtSec = (fileMs - base.ts) / 1000, spanOut = totalOut - base.out;
+      if (dtSec >= 0.2 && dtSec <= 600 && spanOut > 0) {
+        const tps = spanOut / dtSec;
+        if (tps >= 0.1 && tps <= 5000) {
+          const rounded = Math.round(tps * 10) / 10;
+          speed.currentTps = rounded;
+          speed.peakTps = finite(speed.peakTps) ? Math.max(speed.peakTps, rounded) : rounded;
+          speed.lastTurnOut = speed.burstStartMs > 0 ? Math.max(deltaOut, totalOut - speed.burstStartOut) : deltaOut;
+          speed.lastTurnSec = Math.round(dtSec * 10) / 10;
+          speed.measuredAt = fileMs;
+          speed.history = [...speed.history.slice(-23), { ts: fileMs, tps: rounded }];
+        }
       }
     }
-    return parseHttpBytes(concatBytes(chunks));
-  } finally { clearTimeout(timer); try { await sock.close(); } catch {} }
-}
-async function postCloudCode(origin, method, accessToken, payload) {
-  let status = 0, text = "";
-  try {
-    const tlsRes = await postViaTlsSocket(origin, method, accessToken, payload);
-    if (tlsRes) { status = tlsRes.status; text = tlsRes.text; }
-    else {
-      const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 6000);
-      try { const res = await fetch(`${origin}/v1internal:${method}`, { method: "POST", signal: controller.signal, headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(payload || {}) }); status = res.status; text = await res.text(); }
-      finally { clearTimeout(timer); }
-    }
-    let parsed = null; try { parsed = JSON.parse(text); } catch {}
-    const detail = parsed && parsed.error && typeof parsed.error.message === "string" ? parsed.error.message.trim() : "";
-    if (status === 401) throw Object.assign(new Error(fill(T.expired, { status: 401 })), { status: 401 });
-    if (status === 403) throw Object.assign(new Error(detail || fill(T.expired, { status: 403 })), { status: 403 });
-    if (status === 429) throw Object.assign(new Error(T.rateLimited), { status: 429 });
-    if (status < 200 || status >= 300) throw Object.assign(new Error(detail || fill(T.httpError, { status })), { status });
-    if (!parsed || typeof parsed !== "object") throw new Error(T.invalidResp);
-    return parsed;
-  } catch (e) {
-    if (e && (e.status || e.message === T.invalidResp)) throw e;
-    const rawMsg = e && e.message ? String(e.message).replace(/Bearer\s+\S+/gi, "Bearer ***").slice(0, 120) : "";
-    throw Object.assign(new Error(rawMsg ? `${T.networkError} (${rawMsg})` : T.networkError), { network: true });
+    speed.samples = [...speed.samples.slice(-23), { ts: fileMs, out: totalOut }];
   }
+  if (state !== "working") { speed.burstStartMs = 0; speed.burstStartOut = totalOut; speed.samples = [{ ts: fileMs, out: totalOut }]; }
+  speed.lastState = state; speed.lastFileMs = fileMs; speed.lastOutTotal = totalOut; speed.lastCurOut = curOut;
+  speed.live = state === "working" && now - fileMs < LIVE_SPEED_MS;
+  writeJsonStorage(SPEED_STORAGE_KEY, speed);
+  return speed;
 }
 
-const inferFamily = (id, name) => { const s = `${id} ${name}`.toLowerCase(); return /claude|opus|sonnet|haiku|^3p-|\b3p\b|third/.test(s) ? "claude" : /gpt|openai|\bo1\b|\bo3\b|\bo4\b/.test(s) ? "gpt" : /gemini|argon|carbon|hydrogen|neon/.test(s) ? "gemini" : "other"; };
-const familyLabel = f => ({ gemini: "Gemini Models", claude: "Claude & GPT", gpt: "GPT", other: "Models" })[f] || "Models";
-const prettifyModelId = id => String(id).split(/[-_]+/).filter(Boolean).map(w => (/^xhigh$/i.test(w) ? "XHigh" : w.charAt(0).toUpperCase() + w.slice(1))).join(" ");
-const shortGroupName = name => String(name || "").replace(/\s+models?$/i, "").replace(/\band\b/i, "&").trim() || "Quota";
-
-function extractModelVersion(id, displayName) {
-  const s = `${displayName} ${id}`.toLowerCase(), m = /(?:gemini|claude|opus|sonnet|haiku|gpt)[^0-9]{0,14}(\d+)(?:[._-](\d+))?(?!\d*[bk]\b)/.exec(s);
-  if (m) return Number(m[1]) * 100 + (m[2] ? Number(m[2]) : 0);
-  const g = /(?:^|[\s_-])v?(\d+)(?:\.(\d+))?(?=$|[\s_-])/.exec(s);
-  return g && Number(g[1]) < 30 ? Number(g[1]) * 100 + (g[2] ? Number(g[2]) : 0) : 0;
-}
-const extractTierScore = s => (/argon|ultra|opus/.test(s) ? 4 : /carbon|pro|sonnet/.test(s) ? 3 : /hydrogen|neon|flash/.test(s) ? 2 : /lite|haiku|mini/.test(s) ? 1 : 0);
-const extractEffortScore = s => (/\bxhigh\b|\bmax\b/.test(s) ? 4 : /\bhigh\b/.test(s) ? 3 : /\bmedium\b/.test(s) ? 2 : /\blow\b/.test(s) ? 1 : 0);
-const compareModelsNewestFirst = (a, b) => (a.isUtility - b.isUtility) || (a.pickerRank - b.pickerRank) || (b.recommended - a.recommended) || (b.versionScore - a.versionScore) || (b.tierScore - a.tierScore) || (b.effortScore - a.effortScore) || a.displayName.localeCompare(b.displayName);
-
-function parseQuotaModels(raw) {
-  if (!raw || typeof raw !== "object") throw new Error(T.invalidResp);
-  const pickerRank = new Map();
-  if (typeof raw.defaultAgentModelId === "string" && raw.defaultAgentModelId) pickerRank.set(raw.defaultAgentModelId, -1);
-  if (Array.isArray(raw.agentModelSorts)) {
-    let idx = 0;
-    for (const s of raw.agentModelSorts) {
-      const ids = Array.isArray(s && s.groups) ? s.groups.flatMap(g => (Array.isArray(g && g.modelIds) ? g.modelIds : [])) : Array.isArray(s && s.modelIds) ? s.modelIds : [];
-      for (const id of ids) if (typeof id === "string" && !pickerRank.has(id)) pickerRank.set(id, idx++);
-    }
-  }
-  const entries = Array.isArray(raw.models)
-    ? raw.models.filter(m => m && typeof m === "object").map(m => [String(m.id || m.model || m.name || "").trim(), m]).filter(([id]) => id)
-    : raw.models && typeof raw.models === "object" ? Object.entries(raw.models).filter(([, m]) => m && typeof m === "object") : [];
-  const out = [];
-  for (const [id, m] of entries) {
-    if (m.isInternal === true && !m.displayName) continue;
-    const q = m.quotaInfo || m.quota_info;
-    if (!q || typeof q !== "object") continue;
-    const resetMs = parseTimestamp(q.resetTime ?? q.reset_time);
-    const remaining = finite(q.remainingFraction) ? q.remainingFraction * 100 : finite(q.remaining_fraction) ? q.remaining_fraction * 100 : finite(q.remainingPercentage) ? q.remainingPercentage : finite(q.remaining_percentage) ? q.remaining_percentage : finite(resetMs) ? 0 : NaN;
-    if (!finite(remaining)) continue;
-    const displayName = String(m.displayName || m.display_name || "").trim() || prettifyModelId(id), family = inferFamily(id, displayName), low = `${id} ${displayName}`.toLowerCase();
-    const spanMs = finite(resetMs) ? (resetMs - Date.now() > 24 * 3600e3 ? D7 : H5) : 0;
-    out.push({
-      id, displayName, family, isPrimary: family === "gemini" && /argon|pro|flash/i.test(low), leftPct: Math.max(0, Math.min(100, remaining)), resetMs, spanMs,
-      isUtility: (m.isInternal === true || /^tab_|^chat_|autocomplete|jump_/i.test(id)) ? 1 : 0,
-      recommended: (m.recommended === true || m.isRecommended === true || /\bnew\b|\blatest\b/i.test(String(m.tagTitle || ""))) ? 1 : 0,
-      pickerRank: pickerRank.has(id) ? pickerRank.get(id) : Infinity,
-      versionScore: extractModelVersion(id, displayName), tierScore: extractTierScore(low), effortScore: extractEffortScore(low),
-    });
-  }
-  return out.sort(compareModelsNewestFirst);
-}
-
-function parseQuotaSummaryGroups(raw, allModels) {
-  if (!raw || !Array.isArray(raw.groups)) return [];
-  const groups = [];
-  for (let i = 0; i < raw.groups.length; i++) {
-    const grp = raw.groups[i];
-    if (!grp || typeof grp !== "object") continue;
-    const rawBuckets = Array.isArray(grp.buckets) ? grp.buckets : [], title = String(grp.displayName || grp.name || "").trim() || `Group #${i + 1}`;
-    const shortTitle = shortGroupName(title), family = inferFamily(rawBuckets.map(b => (b && (b.bucketId || b.id)) || "").join(" "), title), buckets = [];
-    for (const b of rawBuckets) {
-      const id = String((b && (b.bucketId || b.id)) || "").trim();
-      if (!id) continue;
-      const resetMs = parseTimestamp(b.resetTime ?? b.reset_time);
-      const remaining = finite(b.remainingFraction) ? b.remainingFraction * 100 : finite(b.remaining_fraction) ? b.remaining_fraction * 100 : finite(resetMs) ? 0 : NaN;
-      if (!finite(remaining)) continue;
-      const win = String(b.window || "").trim().toLowerCase(), isArgon = /argon/i.test(id);
-      const is5h = win === "5h" || /(?:^|[-_])5h(?:$|[-_])/i.test(id), isWeekly = win === "weekly" || /weekly|7d/i.test(id);
-      const spanMs = is5h ? H5 : isWeekly ? D7 : 0;
-      const label = isArgon && isWeekly ? "ARGON WEEKLY" : is5h ? "5H" : isWeekly ? "WEEKLY" : String(b.displayName || prettifyModelId(id)).toUpperCase();
-      const windowRank = is5h ? 0 : isWeekly && !isArgon ? 1 : isArgon ? 2 : 3;
-      buckets.push({ id, key: id, label, title: `${shortTitle} · ${label}`, groupTitle: title, seriesKey: `bucket:${id}`, family, windowRank, leftPct: Math.max(0, Math.min(100, remaining)), resetMs, spanMs });
-    }
-    if (!buckets.length) continue;
-    buckets.sort((a, b) => a.windowRank - b.windowRank || a.label.localeCompare(b.label));
-    const explicit = Array.isArray(grp.modelIds) ? grp.modelIds : Array.isArray(grp.models) ? grp.models : null;
-    let matched = [];
-    if (explicit && explicit.length) {
-      const keys = new Set(explicit.map(x => String(typeof x === "string" ? x : (x && (x.id || x.model || x.displayName)) || "").toLowerCase()).filter(Boolean));
-      matched = allModels.filter(m => keys.has(m.id.toLowerCase()) || keys.has(m.displayName.toLowerCase()));
-    }
-    if (!matched.length) matched = family === "gemini" ? allModels.filter(m => m.family === "gemini" && !m.isUtility) : (family === "claude" || family === "gpt") ? allModels.filter(m => (m.family === "claude" || m.family === "gpt") && !m.isUtility) : [];
-    const resetMs = buckets.reduce((min, b) => (finite(b.resetMs) && b.resetMs < min ? b.resetMs : min), Infinity);
-    groups.push({ key: `sum-${i}-${family}`, title, family, buckets, models: matched, leftPct: Math.min(...buckets.map(b => b.leftPct)), resetMs: Number.isFinite(resetMs) ? resetMs : NaN });
-  }
-  return groups;
-}
-function commonTitlePrefix(names) {
-  if (!names.length) return "";
-  const tokens = names.map(n => n.split(/\s+/)), shared = [];
-  for (let i = 0; i < tokens[0].length; i++) { if (tokens.every(t => t[i] === tokens[0][i])) shared.push(tokens[0][i]); else break; }
-  return shared.join(" ").replace(/[\s(/-]+$/, "");
-}
-function buildGroups(models) {
-  const groups = [];
-  for (const m of models) {
-    const rounded = clampPct(m.leftPct);
-    const match = groups.find(g => g.family === m.family && g.rounded === rounded && ((!finite(g.resetMs) && !finite(m.resetMs)) || (finite(g.resetMs) && finite(m.resetMs) && Math.abs(g.resetMs - m.resetMs) <= 120e3)));
-    if (match) match.models.push(m);
-    else groups.push({ key: `${m.family}:${finite(m.resetMs) ? Math.round(m.resetMs / 120e3) : "none"}:${rounded}`, family: m.family, rounded, leftPct: m.leftPct, resetMs: m.resetMs, models: [m] });
-  }
-  for (const g of groups) {
-    g.title = g.models.length === 1 ? g.models[0].displayName : (commonTitlePrefix(g.models.map(m => m.displayName)) || familyLabel(g.family));
-    const seriesKey = `${g.family}:${g.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
-    const isWeekly = finite(g.resetMs) && g.resetMs - Date.now() > 24 * 3600e3, is5h = finite(g.resetMs) && !isWeekly;
-    const label = isWeekly ? "WEEKLY" : is5h ? "5H" : T.remaining.toUpperCase(), spanMs = is5h ? H5 : isWeekly ? D7 : 0;
-    g.buckets = [{ id: g.key, key: g.key, label, title: g.title, groupTitle: g.title, seriesKey, family: g.family, windowRank: 0, leftPct: g.leftPct, resetMs: g.resetMs, spanMs }];
-  }
-  return groups.sort((a, b) => a.leftPct - b.leftPct || (a.resetMs || Infinity) - (b.resetMs || Infinity) || a.title.localeCompare(b.title));
-}
-const flattenBuckets = groups => groups.flatMap(g => g.buckets || []).sort((a, b) => a.leftPct - b.leftPct || (a.resetMs || Infinity) - (b.resetMs || Infinity) || a.windowRank - b.windowRank);
-const stripCatalog = models => models.map(m => ({ id: m.id, displayName: m.displayName, family: m.family, isPrimary: m.isPrimary, isUtility: m.isUtility, recommended: m.recommended, pickerRank: finite(m.pickerRank) ? m.pickerRank : 9999, versionScore: m.versionScore, tierScore: m.tierScore, effortScore: m.effortScore }));
-const hydrateCatalog = (catalog, groups) => catalog.map(m => {
-  const grp = groups.find(g => g.family === m.family || ((m.family === "claude" || m.family === "gpt") && g.family === "claude")), b = grp && grp.buckets && grp.buckets[0];
-  return { ...m, pickerRank: m.pickerRank >= 9999 ? Infinity : m.pickerRank, leftPct: b ? b.leftPct : 100, resetMs: b ? b.resetMs : NaN, spanMs: b ? b.spanMs : 0 };
-});
-
-function parseIneligibleReason(resp) {
-  if (!resp || typeof resp !== "object") return "";
-  const allowed = Array.isArray(resp.allowedTiers) ? resp.allowedTiers : [], ineligible = Array.isArray(resp.ineligibleTiers) ? resp.ineligibleTiers : [];
-  const hasFree = (resp.currentTier && resp.currentTier.id === "free-tier") || allowed.some(t => t && t.id === "free-tier");
-  if (resp.gcpManaged !== true && !hasFree) { const hit = ineligible.find(t => t && t.tierId === "free-tier" && typeof t.reasonMessage === "string" && t.reasonMessage.trim()); if (hit) return hit.reasonMessage.trim(); }
-  if (resp.currentTier) return "";
-  const first = ineligible.find(t => t && typeof t.reasonMessage === "string" && t.reasonMessage.trim());
-  return first ? first.reasonMessage.trim() : "";
-}
-function parseTier(resp) {
-  if (!resp || typeof resp !== "object") return "";
-  const fmt = (name, id) => { let s = String(name || "").trim().replace(/^google\s+(?=ai\s+\S)/i, ""); const v = id === "g1-ultra-lite-tier" ? "5x" : id === "g1-ultra-tier" ? "20x" : ""; return v && /ultra/i.test(s) && !/(5x|20x)/i.test(s) ? `${s} ${v}` : s; };
-  if (resp.paidTier && typeof resp.paidTier.name === "string" && resp.paidTier.name.trim()) return fmt(resp.paidTier.name, resp.paidTier.id);
-  const id = resp.currentTier && resp.currentTier.id;
-  return id === "free-tier" ? "Free" : id === "standard-tier" ? "Paid" : (resp.currentTier && typeof resp.currentTier.name === "string" && resp.currentTier.name.trim() ? fmt(resp.currentTier.name, id) : "");
-}
-
-// -- SQLite 历史趋势、匀速节奏与消耗预测 --
+// -- 速率标记（Pace Marker）、消耗预测与 SQLite 本地历史趋势 --
 let db = null;
-const trends = {}, bucketSamples = b => (b && trends[b.seriesKey] && Array.isArray(trends[b.seriesKey].samples) ? trends[b.seriesKey].samples : []), bucketPast = b => (b && trends[b.seriesKey] && Array.isArray(trends[b.seriesKey].past) ? trends[b.seriesKey].past : []);
-const trendable = (b, now = Date.now()) => Boolean(b && finite(b.resetMs) && b.spanMs > 0 && b.resetMs > now);
-const bucketPace = (b, now = Date.now()) => { if (!trendable(b, now)) return null; const elapsedPct = Math.max(0, Math.min(100, 100 - ((b.resetMs - now) / b.spanMs) * 100)), paceLeftPct = 100 - elapsedPct; return { elapsedPct, paceLeftPct, paceDelta: b.leftPct - paceLeftPct }; };
+const trends = {};
+const bucketSamples = b => (b && trends[b.seriesKey] && Array.isArray(trends[b.seriesKey].samples) ? trends[b.seriesKey].samples : []);
+const bucketPast = b => (b && trends[b.seriesKey] && Array.isArray(trends[b.seriesKey].past) ? trends[b.seriesKey].past : []);
+const trendable = (b, now = Date.now()) => Boolean(b && !b.disabled && finite(b.resetMs) && b.spanMs > 0 && b.resetMs > now && b.resetMs - now <= b.spanMs);
+
+function bucketPace(b, now = Date.now()) {
+  if (!trendable(b, now)) return null;
+  const remMs = b.resetMs - now, elapsedMs = b.spanMs - remMs, elapsedPct = Math.max(0, Math.min(100, (elapsedMs / b.spanMs) * 100));
+  const paceLeftPct = 100 - elapsedPct, burnDelta = Math.round((100 - b.leftPct) - elapsedPct);
+  return { elapsedMs, elapsedPct, paceLeftPct, burnDelta, paceDelta: b.leftPct - paceLeftPct, arrow: burnDelta > 0 ? `⇡${burnDelta}%` : burnDelta < 0 ? `⇣${Math.abs(burnDelta)}%` : "", fast: burnDelta > 0 };
+}
+
 function forecastBucket(b, now = Date.now()) {
   if (!trendable(b, now)) return { empty: Boolean(b && b.leftPct <= 0), rate: 0, runsOutMs: null, leftAtReset: b ? b.leftPct : 0 };
   if (b.leftPct <= 0) return { empty: true, rate: 0, runsOutMs: null, leftAtReset: 0 };
-  const start = b.resetMs - b.spanMs, since = now - Math.max(3600e3, b.spanMs / 7), minAge = Math.max(30 * 60e3, Math.round(b.spanMs / 28)), base = bucketSamples(b).find(s => s.ts >= since && s.ts <= now - minAge);
+  const start = b.resetMs - b.spanMs, since = now - Math.max(3600e3, b.spanMs / 7), minAge = Math.max(30 * 60e3, Math.round(b.spanMs / 28));
+  const base = bucketSamples(b).find(s => s.ts >= since && s.ts <= now - minAge);
+  if (!base && now - start < MIN_FORECAST_ELAPSED_MS) return { empty: false, rate: 0, runsOutMs: null, leftAtReset: b.leftPct };
   const from = base || { ts: start, left_pct: 100 }, rate = now > from.ts ? Math.max(0, (from.left_pct - b.leftPct) / (now - from.ts)) : 0;
   return { empty: false, rate, runsOutMs: rate > 0 && now + b.leftPct / rate < b.resetMs ? now + b.leftPct / rate : null, leftAtReset: Math.max(0, b.leftPct - rate * (b.resetMs - now)) };
 }
+
 async function openDatabase() {
   if (db !== null) return db || null;
-  db = false; try { if (typeof $metrix.caniuse === "function" && (await $metrix.caniuse("sqlite"))) { const conn = await $metrix.sqlite.open("antigravity_quota"); await conn.prepare("CREATE TABLE IF NOT EXISTS samples (acct TEXT NOT NULL, bucket TEXT NOT NULL, cycle INTEGER NOT NULL, ts INTEGER NOT NULL, left_pct REAL NOT NULL, PRIMARY KEY (acct, bucket, ts))").run(); db = conn; } } catch {}
+  db = false;
+  try {
+    if (typeof $metrix.caniuse === "function" && (await $metrix.caniuse("sqlite"))) {
+      const conn = await $metrix.sqlite.open("antigravity_quota");
+      await conn.prepare("CREATE TABLE IF NOT EXISTS samples (acct TEXT NOT NULL, bucket TEXT NOT NULL, cycle INTEGER NOT NULL, ts INTEGER NOT NULL, left_pct REAL NOT NULL, PRIMARY KEY (acct, bucket, ts))").run();
+      db = conn;
+    }
+  } catch {}
   return db || null;
 }
-async function recordSamples(accountKey, buckets) {
+
+async function recordSamples(accountKey, buckets, now = Date.now()) {
   const conn = await openDatabase();
   if (!conn || !buckets.length) return;
-  const now = Date.now();
   try {
     for (const b of buckets) {
+      if (b.disabled) continue;
       const resetCycle = finite(b.resetMs) ? Math.round(b.resetMs) : 0;
       const last = await conn.prepare("SELECT cycle, left_pct FROM samples WHERE acct = ? AND bucket = ? ORDER BY ts DESC LIMIT 1").bind(accountKey, b.seriesKey).first();
       const cycle = last && resetCycle && Math.abs(last.cycle - resetCycle) <= CYCLE_SLACK ? last.cycle : resetCycle;
@@ -502,23 +253,23 @@ async function recordSamples(accountKey, buckets) {
   } catch {}
 }
 
-// -- Worker 状态与低风控单请求刷新管线 --
-let inputs = {}, accounts = [], activeIdx = null, lastConfiguredIdx = null, snapshot = null, error = "", inflight = null, viewMode = "grouped", search = "", selectedId = "", trendKey = "", expandedGroups = new Set(), activity;
+// -- Worker 状态与纯本地读取管线 --
+let inputs = {}, snapshot = null, error = "", waiting = false, inflight = null, trendKey = "", activity, lastRawText = "", lastRawFileMs = 0;
 const alertedCycles = {};
-try {
-  const sv = localStorage.getItem("antigravity.viewMode"), sr = localStorage.getItem("antigravity.accountIdx");
-  if (sv === "grid" || sv === "grouped") viewMode = sv;
-  if (sr !== null && sr !== "") { const n = Number(sr); if (Number.isInteger(n) && n >= 0) activeIdx = n; }
-} catch {}
-
 let trayCaps = { probed: false, content: false, icon: false };
-async function probeTrayCaps() { if (trayCaps.probed || typeof $metrix.caniuse !== "function") return; trayCaps.probed = true; try { trayCaps.content = Boolean(await $metrix.caniuse("render.tray.content")); if (trayCaps.content) trayCaps.icon = Boolean(await $metrix.caniuse("render.tray.content.icon")); } catch {} }
-function updateNotchActivity(buckets) {
-  const now = Date.now();
+
+async function probeTrayCaps() {
+  if (trayCaps.probed || typeof $metrix.caniuse !== "function") return;
+  trayCaps.probed = true;
+  try { trayCaps.content = Boolean(await $metrix.caniuse("render.tray.content")); if (trayCaps.content) trayCaps.icon = Boolean(await $metrix.caniuse("render.tray.content.icon")); } catch {}
+}
+
+function updateNotchActivity(buckets, now = Date.now()) {
   if (activity && activity.expiresAt <= now) activity = undefined;
   if (inputs.notchActivity === false || !buckets.length) return;
   const thr = effectiveThreshold(), warnPace = inputs.notchForecastAlert !== false;
   for (const b of buckets) {
+    if (b.disabled) continue;
     const low = b.leftPct <= thr, earlyOut = warnPace && trendable(b, now) && Boolean(forecastBucket(b, now).runsOutMs);
     if (!low && !earlyOut) continue;
     const cycle = finite(b.resetMs) ? Math.round(b.resetMs / 60e3) : -1;
@@ -528,153 +279,173 @@ function updateNotchActivity(buckets) {
     return;
   }
 }
-async function runAssistCheck(origin, token, projectId) {
-  const assist = await postCloudCode(origin, "loadCodeAssist", token, { metadata: { ideType: "ANTIGRAVITY" }, ...(projectId ? { cloudaicompanionProject: projectId } : {}) });
-  const ineligible = parseIneligibleReason(assist);
-  if (ineligible) throw Object.assign(new Error(ineligible), { status: 403 });
-  let nextProj = projectId;
-  if (!nextProj && assist && assist.cloudaicompanionProject) { const p = assist.cloudaicompanionProject; nextProj = typeof p === "string" ? p.trim() : String((p && (p.id || p.projectId)) || "").trim(); }
-  return { projectId: nextProj, plan: parseTier(assist) };
+
+const statusFilePath = () => String(inputs.statusFile || "").trim() || DEFAULT_STATUS_FILE;
+async function statFileMtime(path) {
+  try { if ($metrix.files && typeof $metrix.files.stat === "function") { const st = await $metrix.files.stat(path); if (st && finite(st.mtime) && st.mtime > 0) return st.mtime; } } catch {}
+  return NaN;
 }
 
-async function fetchAccountSnapshot(account, manual = false) {
-  let lastErr = null, current = account;
-  const deadline = Date.now() + 11500;
-  for (const origin of targetOrigins()) {
-    if (lastErr && (lastErr.network || Date.now() > deadline - 3500)) break;
-    let token = await resolveAccessToken(current, false);
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        const meta = readAccountMeta(current.key);
-        let projectId = current.projectId || (meta && meta.projectId) || "", plan = (meta && meta.plan) || "", metaFresh = Boolean(meta);
-        if (!metaFresh) {
-          try { const res = await runAssistCheck(origin, token, projectId); projectId = res.projectId; plan = res.plan; }
-          catch (e) { if (e && (e.status === 401 || e.status === 403)) throw e; }
-        }
-        let summaryRaw = null, summaryErr = null;
-        try { summaryRaw = await postCloudCode(origin, "retrieveUserQuotaSummary", token, projectId ? { project: projectId } : {}); }
-        catch (e) {
-          if (e && e.status === 403 && metaFresh) {
-            const res = await runAssistCheck(origin, token, ""); projectId = res.projectId; plan = res.plan; metaFresh = false;
-            summaryRaw = await postCloudCode(origin, "retrieveUserQuotaSummary", token, projectId ? { project: projectId } : {});
-          } else if (e && (e.status === 401 || e.status === 429 || e.network)) throw e;
-          else summaryErr = e;
-        }
-        let catalog = meta && Array.isArray(meta.catalog) ? meta.catalog : [];
-        let groups = summaryRaw ? parseQuotaSummaryGroups(summaryRaw, catalog) : [];
-        const needModels = !groups.length || viewMode === "grid" || !catalog.length;
-        let models = [], modelsLive = false;
-        if (needModels) {
-          try {
-            models = parseQuotaModels(await postCloudCode(origin, "fetchAvailableModels", token, projectId ? { project: projectId } : {}));
-            modelsLive = true;
-            if (models.length) catalog = stripCatalog(models);
-            if (summaryRaw) groups = parseQuotaSummaryGroups(summaryRaw, models);
-            if (!groups.length && models.length) groups = buildGroups(models);
-          } catch (e) {
-            if (e && (e.status === 401 || e.status === 429)) throw e;
-            if (!groups.length) throw summaryErr || e;
-          }
-        }
-        if (!models.length) {
-          models = catalog.length ? hydrateCatalog(catalog, groups)
-            : groups.flatMap(g => g.buckets.map(b => ({ id: b.id, displayName: b.title, family: b.family, isPrimary: b.family === "gemini", leftPct: b.leftPct, resetMs: b.resetMs, spanMs: b.spanMs, isUtility: 0, recommended: 0, pickerRank: Infinity, versionScore: 0, tierScore: 0, effortScore: 0 })));
-        }
-        if (!groups.length && !models.length) throw summaryErr || new Error(T.noModels);
-        let email = current.email || (meta && meta.email) || emailCache.get(current.key) || "";
-        if (!email && !(meta && meta.emailChecked)) email = await fetchUserEmail(token, current.key);
-        writeJsonStorage(`antigravity.meta.${current.key}`, { projectId, plan, email, emailChecked: true, catalog, ts: metaFresh ? meta.ts : Date.now() });
-        writeJsonStorage("antigravity.origin", { origin, ts: Date.now() });
-        return { accountKey: current.key, accountLabel: email || current.label, plan, origin, models, modelsLive, groups, buckets: flattenBuckets(groups), fetchedAt: Date.now() };
-      } catch (e) {
-        if (e && e.status === 401 && attempt === 0) {
-          if (current.refreshToken) { try { token = await resolveAccessToken(current, true); continue; } catch {} }
-          if (manual) { forceCredReload = true; const reloaded = await readAuthAccounts(true); accounts = reloaded.accounts; current = pickTargetAccount(reloaded); token = await resolveAccessToken(current, false); continue; }
-          cachedAuth = null;
-          throw new Error(T.tokenExpired);
-        }
-        lastErr = e;
-        if (e && (e.status === 401 || e.status === 403 || e.status === 429)) throw e;
-        break;
-      }
-    }
+async function loadLocalSnapshot() {
+  await probeTrayCaps();
+  const path = statusFilePath(), now = Date.now();
+  let raw = "";
+  try { raw = await $metrix.readFile(path); } catch (e) {
+    const msg = String((e && e.message) || e || "");
+    if (isMissingErr(msg)) { waiting = true; error = ""; return; }
+    waiting = false; throw new Error(fill(T.readError, { path, reason: msg.slice(0, 100) }));
   }
-  throw lastErr || new Error(T.networkError);
+  if (!String(raw || "").trim()) { waiting = true; error = ""; return; }
+  let doc; try { doc = JSON.parse(raw); } catch { waiting = false; throw new Error(T.invalidJson); }
+  if (!doc || typeof doc !== "object" || Array.isArray(doc)) { waiting = false; throw new Error(T.invalidJson); }
+
+  const statMtime = await statFileMtime(path);
+  const unchangedRaw = raw === lastRawText && (!finite(statMtime) || statMtime === lastRawFileMs);
+  const fileMs = finite(statMtime) ? statMtime : (unchangedRaw && lastRawFileMs > 0 ? lastRawFileMs : now);
+  lastRawText = raw; lastRawFileMs = fileMs;
+  const modelName = String((doc.model && (doc.model.display_name || doc.model.id)) || "").trim(), activeFamily = modelName ? inferFamily(modelName) : "gemini";
+  const { allBuckets, activeBuckets, groups } = parseQuotaBuckets(doc, fileMs), context = parseContextWindow(doc), speedSnap = updateSpeedTracker(doc, context, fileMs, now);
+  const costUsd = doc.cost && typeof doc.cost === "object" ? finiteNum(doc.cost.total_usd) : NaN, accountKey = String(doc.email || "local-agy").trim() || "local-agy";
+  snapshot = { path, fileMs, readAt: now, accountKey, email: String(doc.email || "").trim(), plan: formatPlan(doc.plan_tier), version: String(doc.version || "").trim(), modelName, activeFamily, agentState: String(doc.agent_state || "").toLowerCase(), costUsd: Number.isFinite(costUsd) && costUsd > 0 ? costUsd : null, costEstimated: Boolean(doc.cost && doc.cost.estimated === true), allBuckets, buckets: activeBuckets, groups, context, speed: { ...speedSnap, history: speedSnap.history.slice() } };
+  waiting = false;
+  await recordSamples(accountKey, activeBuckets, now);
+  updateNotchActivity(activeBuckets, now);
 }
 
-async function load(manual = false) {
-  await probeTrayCaps(); const parsed = await readAuthAccounts(manual); accounts = parsed.accounts;
-  const rawIdx = inputs.accountIndex, configuredIdx = rawIdx !== undefined && rawIdx !== null && rawIdx !== "" && Number.isInteger(Number(rawIdx)) ? Number(rawIdx) : null;
-  if (configuredIdx !== null && configuredIdx !== lastConfiguredIdx) { lastConfiguredIdx = configuredIdx; if (activeIdx === null || configuredIdx !== 0) activeIdx = configuredIdx; }
-  if (activeIdx === null || activeIdx < 0 || activeIdx >= accounts.length) activeIdx = Math.max(0, Math.min(accounts.length - 1, configuredIdx && configuredIdx > 0 ? configuredIdx : parsed.defaultIdx));
-  const next = await fetchAccountSnapshot(accounts[activeIdx] || accounts[0], manual);
-  snapshot = next; await recordSamples(next.accountKey, next.buckets); updateNotchActivity(next.buckets);
+function refresh() {
+  if (inflight) return inflight;
+  inflight = loadLocalSnapshot().then(() => { error = ""; }).catch(e => { error = String((e && e.message) || e); }).finally(() => { inflight = null; $metrix.invalidate(); });
+  $metrix.invalidate();
+  return inflight;
 }
-function refresh(manual = false) { if (inflight) return inflight; inflight = load(manual).then(() => { error = ""; }).catch(e => { error = String((e && e.message) || e); }).finally(() => { inflight = null; $metrix.invalidate(); }); $metrix.invalidate(); return inflight; }
-const launchRefresh = (manual = false) => { void refresh(manual); };
-async function copyText(str) { try { if (typeof navigator !== "undefined" && navigator.clipboard && typeof ClipboardItem === "function") await navigator.clipboard.write([new ClipboardItem({ "text/plain": new Blob([str], { type: "text/plain" }) })]); if (typeof $metrix.toast === "function") $metrix.toast(fill(T.copied, { text: str })); } catch {} }
-const buildSummaryText = () => (snapshot && snapshot.groups.length ? snapshot.groups.map(g => `${g.title}: ${g.buckets.map(b => `${b.label} ${pctText(b.leftPct)} (${formatCountdown(b.resetMs)})`).join(" / ")}`).join(" | ") : TITLE);
+const launchRefresh = () => { void refresh(); };
+async function copyText(str) {
+  try {
+    if (typeof navigator !== "undefined" && navigator.clipboard && typeof ClipboardItem === "function") await navigator.clipboard.write([new ClipboardItem({ "text/plain": new Blob([str], { type: "text/plain" }) })]);
+    if (typeof $metrix.toast === "function") $metrix.toast(fill(T.copied, { text: str }));
+  } catch {}
+}
 
-// -- 原生面板组件（420px 双焦点圆环仪表 · 方案 A） --
-const pickHeroBuckets = buckets => { if (!buckets || !buckets.length) return []; const lead = buckets[0], second = buckets.find(b => b.family !== lead.family) || buckets[1]; return second ? [lead, second] : [lead]; };
+// -- 焦点桶选择（优先当前模型家族的 5H + 7D 对，其次全局最低桶） --
+function pickHeroBuckets(snap) {
+  const buckets = (snap && snap.buckets) || [];
+  if (!buckets.length) return [];
+  const famBuckets = buckets.filter(b => b.family === (snap.activeFamily || "gemini"));
+  const fam5h = famBuckets.find(b => b.spanMs === H5), fam7d = famBuckets.find(b => b.spanMs === D7);
+  if (fam5h && fam7d) return [fam5h, fam7d];
+  const any5h = fam5h || buckets.find(b => b.spanMs === H5), any7d = fam7d || buckets.find(b => b.spanMs === D7);
+  if (any5h && any7d) return [any5h, any7d];
+  const first = famBuckets[0] || buckets[0], second = buckets.find(b => b.key !== first.key);
+  return second ? [first, second] : [first];
+}
+
+function pickTightestBucket(snap) {
+  const buckets = (snap && snap.buckets) || [];
+  if (!buckets.length) return null;
+  const pool = buckets.filter(b => b.family === (snap.activeFamily || "gemini"));
+  return (pool.length ? pool : buckets).reduce((low, b) => (!low || b.leftPct < low.leftPct ? b : low), null);
+}
+
+function buildSummaryText() {
+  if (!snapshot) return TITLE;
+  const parts = snapshot.buckets.map(b => { const pace = bucketPace(b); return `${b.title} ${pctText(b.leftPct)}${pace && pace.arrow ? ` ${pace.arrow}` : ""} (${formatCountdown(b.resetMs)})`; });
+  if (snapshot.context && snapshot.context.hasContext) parts.push(`Ctx ${pctExact(snapshot.context.usedPct)}`);
+  if (snapshot.speed && finite(snapshot.speed.currentTps)) parts.push(formatTps(snapshot.speed.currentTps));
+  return parts.length ? parts.join(" | ") : TITLE;
+}
+
+// -- 原生面板组件（420px 双环 + Pace Marker + Live Telemetry + SQLite 趋势） --
+const shortBucketChip = b => `${b.family === "gemini" ? "Gem" : b.family === "claude" ? "3P" : b.shortGroup.slice(0, 4)} ${b.label}`;
 const IconButton = (name, label, onClick, busy = false) => h("Column", { width: 28, height: 28, center: true, radius: 7, shrink: 0, label, tooltip: label, cursor: "pointer", hover: { background: K.hover }, pressed: { background: K.press }, onClick }, Icon(name, 15, K.muted, busy ? { keyframes: { duration: 900, repeat: -1, ease: "linear", frames: [{ at: 0, rotate: 0 }, { at: 1, rotate: 360 }] } } : null));
-const Header = () => h("Row", { gap: 9, padding: [9, 12, 7, 14], alignItems: "center", fillWidth: true },
-  h("Column", { width: 26, height: 26, center: true, radius: 7, background: "accentSubtle", shrink: 0 }, Icon("mark", 15, "accent")),
-  h("Column", { gap: 1, grow: 1, minWidth: 0 },
-    h("Row", { gap: 6, alignItems: "center", minWidth: 0 }, TX(TITLE, { fontSize: 14, fontWeight: 600, singleLine: true }), snapshot && snapshot.plan ? h("Badge", { text: snapshot.plan, fontSize: 10, fontWeight: 600, textColor: "accentText", background: "accent" }) : null),
-    snapshot && snapshot.accountLabel ? TX(snapshot.accountLabel, { fontSize: 11, textColor: K.muted, singleLine: true }) : null),
-  IconButton("copy", T.copySummary, () => copyText(buildSummaryText())), IconButton("refresh", T.refresh, () => launchRefresh(true), inflight !== null));
-function HeroDualRings(hero, activeKey) {
+
+function Header() {
+  const st = snapshot && snapshot.agentState ? (T.states[snapshot.agentState] || snapshot.agentState) : "";
+  const stColor = snapshot && snapshot.agentState === "error" ? "danger" : snapshot && (snapshot.agentState === "working" || snapshot.agentState === "tool_use") ? "accent" : K.muted;
+  const subParts = [snapshot && snapshot.modelName, snapshot && snapshot.email].filter(Boolean);
+  return h("Row", { gap: 9, padding: [9, 12, 7, 14], alignItems: "center", fillWidth: true },
+    h("Column", { width: 26, height: 26, center: true, radius: 7, background: "accentSubtle", shrink: 0 }, Icon("mark", 15, "accent")),
+    h("Column", { gap: 1, grow: 1, minWidth: 0 },
+      h("Row", { gap: 6, alignItems: "center", minWidth: 0 }, TX(TITLE, { fontSize: 14, fontWeight: 600, singleLine: true }), snapshot && snapshot.plan ? h("Badge", { text: snapshot.plan, fontSize: 10, fontWeight: 600, textColor: "accentText", background: "accent" }) : null, st ? TX(st, { fontSize: 10, fontWeight: 600, textColor: stColor, background: K.hover, radius: 99, padding: [1, 6], singleLine: true }) : null),
+      subParts.length ? TX(subParts.join(" · "), { fontSize: 11, textColor: K.muted, singleLine: true }) : null),
+    IconButton("copy", T.copySummary, () => copyText(buildSummaryText())),
+    IconButton("refresh", T.refresh, launchRefresh, inflight !== null));
+}
+
+function PacePill(b, now = Date.now()) {
+  if (b.disabled) return TX(T.disabled, { fontSize: 10, fontWeight: 500, textColor: K.muted, background: K.hover, radius: 99, padding: [2, 7], singleLine: true });
+  if (b.leftPct <= 0) return TX(T.exhausted, { fontSize: 10, fontWeight: 600, textColor: "danger", background: K.hover, radius: 99, padding: [2, 7], singleLine: true });
+  const pace = bucketPace(b, now), fc = forecastBucket(b, now);
+  if (fc.runsOutMs) return TX(`${pace && pace.arrow ? `${pace.arrow} · ` : ""}${fill(T.runsOut, { time: formatCountdown(fc.runsOutMs, now) })}`, { fontSize: 10, fontWeight: 600, fontFeatures: "tnum", textColor: b.leftPct <= 10 ? "danger" : "warning", background: K.hover, radius: 99, padding: [2, 7], singleLine: true });
+  if (pace && pace.arrow) return TX(pace.arrow, { fontSize: 10, fontWeight: 600, fontFeatures: "tnum", textColor: pace.fast ? "warning" : "success", background: K.hover, radius: 99, padding: [2, 7], singleLine: true });
+  return pace ? TX(T.onPace, { fontSize: 10, fontWeight: 500, textColor: K.muted, singleLine: true }) : null;
+}
+
+function HeroDualRings(hero, activeKey, now) {
   return h("Grid", { key: "hero-rings", columns: hero.length > 1 ? 2 : 1, gap: 8, fillWidth: true }, hero.map(b => {
-    const isActive = b.key === activeKey, tone = quotaTone(b.leftPct), pace = bucketPace(b), fc = forecastBucket(b), d = pace ? Math.round(pace.paceDelta) : null;
-    const pill = fc.runsOutMs ? TX(fill(T.runsOut, { time: formatCountdown(fc.runsOutMs) }), { fontSize: 10, fontWeight: 600, fontFeatures: "tnum", textColor: b.leftPct <= 10 ? "danger" : "warning", background: K.hover, radius: 99, padding: [2, 7], singleLine: true })
-      : b.leftPct <= 0 ? TX(T.exhausted, { fontSize: 10, fontWeight: 600, textColor: "danger", background: K.hover, radius: 99, padding: [2, 7], singleLine: true })
-      : finite(d) ? TX(d >= 0 ? fill(T.aheadPace, { n: d }) : fill(T.behindPace, { n: d }), { fontSize: 10, fontWeight: 500, fontFeatures: "tnum", textColor: d <= -20 ? "warning" : K.muted, singleLine: true }) : null;
+    const isActive = b.key === activeKey, tone = quotaTone(b.leftPct);
     return h("Column", { key: `ring-${b.key}`, gap: 3, padding: [7, 8], radius: 10, alignItems: "center", minWidth: 0, fillWidth: true, cursor: "pointer", ...(isActive ? { background: "surface", border: [1, "border"] } : {}), hover: { background: K.hover }, onClick: () => { trendKey = b.key; $metrix.invalidate(); } },
       h("Box", { width: RING, height: RING },
         h("Chart", { type: "pie", width: RING, height: RING, innerRadius: 0.8, padAngle: 0, hover: false, legend: false, appear: false, label: b.title, data: [{ value: Math.max(b.leftPct, 0.001), color: tone }, { value: Math.max(100 - b.leftPct, 0.001), color: "#80808038" }] }),
         h("Column", { absolute: true, top: 0, left: 0, width: RING, height: RING, center: true, gap: 0 },
           TX(pctText(b.leftPct), { fontSize: 18, fontWeight: 650, fontFeatures: "tnum", letterSpacing: -0.4, contentTransition: { numeric: true } }),
           TX(b.label, { fontSize: 10, textColor: K.muted, singleLine: true }))),
-      TX(shortGroupName(b.groupTitle), { fontSize: 12, fontWeight: 600, singleLine: true }),
-      h("Row", { gap: 4, alignItems: "center", tooltip: formatResetStamp(b.resetMs) }, Icon("clock", 10, K.muted), TX(`${formatCountdown(b.resetMs)} · ${formatShortReset(b.resetMs)}`, { fontSize: 10.5, textColor: K.muted, fontFeatures: "tnum", singleLine: true })),
-      pill);
+      TX(b.shortGroup, { fontSize: 12, fontWeight: 600, singleLine: true }),
+      h("Row", { gap: 4, alignItems: "center", tooltip: formatResetStamp(b.resetMs) }, Icon("clock", 10, K.muted), TX(`${formatCountdown(b.resetMs, now)} · ${formatShortReset(b.resetMs, now)}`, { fontSize: 10.5, textColor: K.muted, fontFeatures: "tnum", singleLine: true })),
+      PacePill(b, now));
   }));
 }
-function PaceBar(b, height = 6) {
-  const pace = bucketPace(b), r = height / 2;
-  return h("Box", { height, radius: r, background: K.track, fillWidth: true }, h("Box", { absolute: true, top: 0, left: 0, height, radius: r, widthPercent: Math.max(clampPct(b.leftPct), 1.5), background: quotaTone(b.leftPct) }), pace && finite(pace.paceLeftPct) ? h("Box", { absolute: true, top: -2, height: height + 4, width: 2, radius: 1, leftPercent: Math.max(1, Math.min(99, Math.round(pace.paceLeftPct))), background: "text", opacity: 0.5, tooltip: fill(T.elapsed, { n: Math.round(pace.elapsedPct) }) }) : null);
+
+function TelemetryCards(snap) {
+  const ctx = snap.context, sp = snap.speed, hasTps = sp && finite(sp.currentTps) && sp.currentTps > 0, isLive = Boolean(sp && sp.live && hasTps);
+  const speedBadge = isLive ? T.live : hasTps ? T.last : T.standby;
+  const speedSub = hasTps
+    ? [finite(sp.peakTps) ? fill(T.peak, { v: formatTps(sp.peakTps) }) : "", ctx.totalOutput > 0 ? fill(T.sessionIo, { in: formatTokens(ctx.totalInput), out: formatTokens(ctx.totalOutput) }) : ""].filter(Boolean).join(" · ")
+    : (ctx.totalOutput > 0 ? fill(T.sessionIo, { in: formatTokens(ctx.totalInput), out: formatTokens(ctx.totalOutput) }) : T.waitingTurn);
+  const sparkPts = sp && Array.isArray(sp.history) && sp.history.length >= 2 ? sp.history.map((p, i) => ({ x: i, y: p.tps, valueLabel: formatTps(p.tps) })) : null;
+  const ctxColor = contextTone(ctx), ctxRatio = ctx.hasContext && ctx.windowSize > 0 ? `${formatTokens(ctx.usedTokens)} / ${formatTokens(ctx.windowSize)}` : (ctx.hasContext ? `${formatTokens(ctx.usedTokens)} tok` : "—");
+  const costText = snap.costUsd ? `${snap.costEstimated ? "~" : ""}${formatUsd(snap.costUsd)}` : "";
+  const ctxMeta = [ctx.cacheHitPct !== null ? fill(T.cacheHit, { n: ctx.cacheHitPct }) : "", costText].filter(Boolean).join(" · ");
+
+  return h("Grid", { key: "telemetry-strip", columns: 2, gap: 8, fillWidth: true },
+    h("Column", { key: "speed-card", gap: 4, padding: [8, 10], radius: 10, background: "surface", border: [1, "border"], fillWidth: true, minWidth: 0 },
+      h("Row", { gap: 5, alignItems: "center", fillWidth: true, minWidth: 0 }, Icon("bolt", 12, isLive ? "accent" : K.muted), TX(T.speedTitle, { fontSize: 11, fontWeight: 600, textColor: K.muted, singleLine: true, grow: 1, shrink: 1, minWidth: 0 }), TX(speedBadge, { fontSize: 9.5, fontWeight: 650, textColor: isLive ? "accentText" : K.muted, background: isLive ? "accent" : K.hover, radius: 99, padding: [1, 6], shrink: 0 })),
+      TX(hasTps ? formatTps(sp.currentTps) : "— tok/s", { fontSize: 16, fontWeight: 650, fontFeatures: "tnum", textColor: hasTps ? "text" : K.muted, singleLine: true, contentTransition: { numeric: true } }),
+      sparkPts ? h("Chart", { type: "area", height: 22, fillWidth: true, axes: false, grid: false, legend: false, hover: false, appear: false, curve: "monotone", strokeWidth: 1.4, label: T.speedTitle, series: [{ name: T.speedTitle, color: "accent", fill: { from: 0.28, to: 0.02 }, points: sparkPts }] }) : null,
+      TX(speedSub, { fontSize: 10, textColor: K.muted, fontFeatures: "tnum", singleLine: true })),
+    h("Column", { key: "context-card", gap: 4, padding: [8, 10], radius: 10, background: "surface", border: [1, "border"], fillWidth: true, minWidth: 0 },
+      h("Row", { gap: 5, alignItems: "center", fillWidth: true, minWidth: 0 }, Icon("layers", 12, ctxColor), TX(T.contextTitle, { fontSize: 11, fontWeight: 600, textColor: K.muted, singleLine: true, grow: 1, shrink: 1, minWidth: 0 }), ctx.exceeds200k ? TX(T.over200k, { fontSize: 9.5, fontWeight: 650, textColor: "danger", background: K.hover, radius: 99, padding: [1, 5], shrink: 0 }) : null),
+      h("Row", { gap: 6, alignItems: "center", fillWidth: true, minWidth: 0 }, TX(ctx.hasContext ? pctExact(ctx.usedPct) : "—", { fontSize: 16, fontWeight: 650, fontFeatures: "tnum", textColor: ctxColor, singleLine: true, contentTransition: { numeric: true } }), h("Spacer"), TX(ctxRatio, { fontSize: 10.5, textColor: K.muted, fontFeatures: "tnum", singleLine: true, shrink: 1, minWidth: 0 })),
+      h("Box", { height: 6, radius: 3, background: K.track, fillWidth: true }, h("Box", { absolute: true, top: 0, left: 0, height: 6, radius: 3, widthPercent: ctx.hasContext ? Math.max(Math.min(100, Math.round(ctx.usedPct)), ctx.usedPct > 0 ? 2 : 0) : 0, background: ctxColor })),
+      TX(ctxMeta || (ctx.hasContext ? `${formatTokens(ctx.totalInput)}↑ · ${formatTokens(ctx.totalOutput)}↓` : "—"), { fontSize: 10, textColor: K.muted, fontFeatures: "tnum", singleLine: true })));
 }
-function GroupSection(g, activeKey, forceExpand) {
-  const expanded = forceExpand || expandedGroups.has(g.key), models = g.models || [], uniqueNames = [];
-  for (const m of models) { const base = m.displayName.replace(/\s*\([^)]*\)\s*$/, "").trim(); if (base && !uniqueNames.includes(base)) { uniqueNames.push(base); if (uniqueNames.length === 3) break; } }
-  const preview = uniqueNames.join(", ");
-  return h("Column", { key: `grp-${g.key}`, gap: 4, fillWidth: true, minWidth: 0 },
-    h("Row", { gap: 7, alignItems: "center", fillWidth: true, minWidth: 0 }, Icon(g.family === "gemini" ? "sparkle" : "bot", 14, "accent"), TX(g.title, { fontSize: 13, fontWeight: 650, singleLine: true, shrink: 0 }), preview ? TX(`${preview}${models.length > uniqueNames.length ? " …" : ""}`, { fontSize: 11, textColor: K.muted, singleLine: true, grow: 1, shrink: 1, minWidth: 0, textAlign: "end" }) : h("Spacer")),
+
+function PaceBar(b, height = 6, now = Date.now()) {
+  const pace = bucketPace(b, now), r = height / 2;
+  return h("Box", { height, radius: r, background: K.track, fillWidth: true },
+    h("Box", { absolute: true, top: 0, left: 0, height, radius: r, widthPercent: Math.max(clampPct(b.leftPct), b.leftPct > 0 ? 1.5 : 0), background: b.disabled ? K.muted : quotaTone(b.leftPct) }),
+    pace && finite(pace.paceLeftPct) ? h("Box", { absolute: true, top: -2, height: height + 4, width: 2, radius: 1, leftPercent: Math.max(1, Math.min(99, Math.round(pace.paceLeftPct))), background: "text", opacity: 0.72, tooltip: fill(T.elapsedTip, { e: Math.round(pace.elapsedPct), p: Math.round(pace.paceLeftPct) }) }) : null);
+}
+
+function GroupSection(g, activeKey, now) {
+  return h("Column", { key: g.key, gap: 4, fillWidth: true, minWidth: 0 },
+    h("Row", { gap: 7, alignItems: "center", fillWidth: true, minWidth: 0 }, Icon(g.family === "gemini" ? "sparkle" : "bot", 14, "accent"), TX(g.title, { fontSize: 13, fontWeight: 650, singleLine: true, shrink: 0 }), h("Spacer")),
     h("Column", { gap: 3, fillWidth: true }, g.buckets.map(b => {
-      const isActive = b.key === activeKey, pace = bucketPace(b), fast = (pace && pace.paceDelta <= -20) || b.leftPct <= 0;
-      return h("Column", { key: `b-${b.key}`, gap: 3, padding: [4, 7], radius: 8, fillWidth: true, minWidth: 0, cursor: "pointer", ...(isActive ? { background: "surface", border: [1, "border"] } : {}), hover: { background: K.hover }, onClick: () => { trendKey = b.key; $metrix.invalidate(); } },
+      const isActive = b.key === activeKey, pace = bucketPace(b, now);
+      const badgeText = b.disabled ? T.disabled : b.leftPct <= 0 ? T.exhausted : pace && pace.arrow ? pace.arrow : "";
+      const badgeColor = b.disabled ? K.muted : b.leftPct <= 0 ? "danger" : pace && pace.fast ? "warning" : "success";
+      return h("Column", { key: `b-${b.key}`, gap: 3, padding: [5, 7], radius: 8, fillWidth: true, minWidth: 0, cursor: "pointer", ...(isActive ? { background: "surface", border: [1, "border"] } : {}), hover: { background: K.hover }, onClick: () => { trendKey = b.key; $metrix.invalidate(); } },
         h("Row", { gap: 6, alignItems: "center", fillWidth: true, minWidth: 0 },
           TX(b.label, { fontSize: 11.5, fontWeight: 650, textColor: isActive ? "accent" : "text", singleLine: true, shrink: 0 }),
-          fast ? TX(b.leftPct <= 0 ? T.exhausted : T.fastBurn, { fontSize: 9.5, fontWeight: 600, textColor: b.leftPct <= 0 ? "danger" : "warning", background: K.hover, radius: 4, padding: [1, 5], shrink: 0 }) : null,
+          badgeText ? TX(badgeText, { fontSize: 9.5, fontWeight: 600, fontFeatures: "tnum", textColor: badgeColor, background: K.hover, radius: 4, padding: [1, 5], shrink: 0 }) : null,
           h("Spacer"), Icon("clock", 10, K.muted),
-          TX(`${formatShortReset(b.resetMs)} · ${formatCountdown(b.resetMs)}`, { fontSize: 10.5, textColor: K.muted, fontFeatures: "tnum", singleLine: true, shrink: 1, minWidth: 0, tooltip: formatResetStamp(b.resetMs) }),
-          TX(pctText(b.leftPct), { fontSize: 12, fontWeight: 650, fontFeatures: "tnum", textColor: quotaTone(b.leftPct), shrink: 0 })),
-        PaceBar(b));
-    })),
-    models.length && expanded ? h("Row", { gap: 5, wrap: true, fillWidth: true }, models.map(m => h("Row", { key: `chip-${m.id}`, padding: [2, 7], radius: 5, background: selectedId === m.id ? "accent" : "accentSubtle", cursor: "pointer", tooltip: `${m.displayName} (${m.id})`, onClick: () => { selectedId = m.id; void copyText(m.id); $metrix.invalidate(); } }, TX(shortModelLabel(m), { fontSize: 10.5, fontWeight: 500, textColor: selectedId === m.id ? "accentText" : "accent", singleLine: true })))) : null,
-    models.length && !forceExpand ? h("Row", { key: `toggle-${g.key}`, gap: 4, alignItems: "center", cursor: "pointer", onClick: () => { if (expanded) expandedGroups.delete(g.key); else expandedGroups.add(g.key); $metrix.invalidate(); } }, Icon(expanded ? "chevronDown" : "chevronRight", 11, K.muted), TX(expanded ? T.collapse : fill(T.showAll, { n: models.length }), { fontSize: 11, textColor: K.muted })) : null);
+          TX(finite(b.resetMs) ? `${formatShortReset(b.resetMs, now)} · ${formatCountdown(b.resetMs, now)}` : "—", { fontSize: 10.5, textColor: K.muted, fontFeatures: "tnum", singleLine: true, shrink: 1, minWidth: 0, tooltip: formatResetStamp(b.resetMs) }),
+          TX(pctText(b.leftPct), { fontSize: 12, fontWeight: 650, fontFeatures: "tnum", textColor: b.disabled ? K.muted : quotaTone(b.leftPct), shrink: 0 })),
+        PaceBar(b, 6, now));
+    })));
 }
-function ModelCard(m) {
-  const active = selectedId === m.id, tone = quotaTone(m.leftPct), tag = m.recommended ? T.tagRec : m.isUtility ? T.tagUtil : "";
-  return h("Column", { key: `card-${m.id}`, gap: 7, padding: [9, 10], radius: 9, background: "surface", border: [1, active ? "accent" : "border"], minWidth: 0, fillWidth: true, cursor: "pointer", hover: { background: K.hover }, onClick: () => { selectedId = m.id; void copyText(m.id); $metrix.invalidate(); } },
-    h("Row", { gap: 5, alignItems: "center", fillWidth: true, minWidth: 0 }, Icon(m.isPrimary ? "sparkle" : "bot", 13, active ? "accent" : K.muted), TX(m.displayName, { fontSize: 12, fontWeight: 600, textColor: active ? "accent" : "text", singleLine: true, grow: 1, shrink: 1, minWidth: 0 }), TX(pctText(m.leftPct), { fontSize: 11, fontWeight: 650, fontFeatures: "tnum", textColor: tone, shrink: 0 })),
-    h("Row", { gap: 5, alignItems: "center", fillWidth: true, minWidth: 0 }, tag ? TX(tag, { fontSize: 9.5, fontWeight: 600, textColor: K.muted, background: K.hover, radius: 4, padding: [1, 5], shrink: 0 }) : null, TX(m.id, { fontSize: 10, font: "monospace", textColor: active ? "accentText" : "accent", background: active ? "accent" : "accentSubtle", radius: 4, padding: [1, 5], singleLine: true, shrink: 1, minWidth: 0 })),
-    PaceBar(m, 5),
-    h("Row", { gap: 4, alignItems: "center", fillWidth: true, minWidth: 0, tooltip: formatResetStamp(m.resetMs) }, Icon("clock", 10, K.muted), TX(formatShortReset(m.resetMs), { fontSize: 10, textColor: K.muted, fontFeatures: "tnum", singleLine: true, shrink: 1, minWidth: 0 }), h("Spacer"), TX(formatCountdown(m.resetMs), { fontSize: 10.5, fontWeight: 500, textColor: K.muted, fontFeatures: "tnum", shrink: 0 })));
-}
-function TrendChart(b, height, legend) {
-  const now = Date.now(), samples = bucketSamples(b);
+
+function TrendChart(b, height, legend, now = Date.now()) {
+  const samples = bucketSamples(b);
   if (!trendable(b, now)) return h("Chart", { type: "line", height, fillWidth: true, xKind: "time", yDomain: [0, 100], xTicks: 3, yTicks: 3, curve: "linear", legend, hover: true, appear: false, label: b.title, series: [{ name: T.remaining, color: quotaTone(b.leftPct), fill: { from: 0.2, to: 0 }, points: samples.map(s => ({ x: s.ts, y: s.left_pct, valueLabel: pctText(s.left_pct) })) }] });
   const start = b.resetMs - b.spanMs, fc = forecastBucket(b, now), pt = (ts, y) => ({ x: ts, y: Math.max(0, Math.min(100, y)), valueLabel: pctText(y) });
   const leftPts = [pt(start, 100), ...samples.filter(s => s.ts > start && s.ts < now).map(s => pt(s.ts, s.left_pct)), pt(now, b.leftPct)];
@@ -682,111 +453,145 @@ function TrendChart(b, height, legend) {
   if (!fc.empty && fc.rate > 0 && b.leftPct > 0) series.push({ name: T.forecast, color: fc.runsOutMs ? "warning" : "success", dashed: true, points: [pt(now, b.leftPct), pt(fc.runsOutMs ?? b.resetMs, fc.runsOutMs ? 0 : fc.leftAtReset)] });
   return h("Chart", { type: "line", height, fillWidth: true, xKind: "time", xDomain: [start, b.resetMs], yDomain: [0, 100], xTicks: 4, yTicks: 3, curve: "linear", legend, hover: true, appear: false, label: b.title, series });
 }
+
 function PastCyclesChart(b) {
   const past = bucketPast(b);
   if (!past.length) return null;
-  return h("Column", { gap: 5, fillWidth: true }, h("Row", { alignItems: "center", fillWidth: true }, TX(T.pastCycles, { fontSize: 10.5, textColor: K.muted }), h("Spacer"), TX(fill(T.pastCount, { n: past.length }), { fontSize: 10, textColor: K.muted, fontFeatures: "tnum" })), h("Chart", { type: "bar", height: 58, fillWidth: true, xKind: "category", labels: past.map(p => (b.spanMs >= 864e5 ? dateOf(new Date(p.cycle)) : hhmm(new Date(p.cycle)))), yDomain: [0, 100], yTicks: 2, appear: false, label: T.pastCycles, series: [{ name: T.remaining, color: "accent", points: past.map((p, i) => ({ x: i, y: p.left_pct, valueLabel: pctText(p.left_pct) })) }] }));
+  return h("Column", { gap: 5, fillWidth: true },
+    h("Row", { alignItems: "center", fillWidth: true }, TX(T.pastCycles, { fontSize: 10.5, textColor: K.muted }), h("Spacer"), TX(fill(T.pastCount, { n: past.length }), { fontSize: 10, textColor: K.muted, fontFeatures: "tnum" })),
+    h("Chart", { type: "bar", height: 56, fillWidth: true, xKind: "category", labels: past.map(p => (b.spanMs >= 864e5 ? dateOf(new Date(p.cycle)) : hhmm(new Date(p.cycle)))), yDomain: [0, 100], yTicks: 2, appear: false, label: T.pastCycles, series: [{ name: T.remaining, color: "accent", points: past.map((p, i) => ({ x: i, y: p.left_pct, valueLabel: pctText(p.left_pct) })) }] }));
 }
-function TrendSection(buckets, active) {
-  const list = buckets.filter(b => trendable(b) || bucketSamples(b).length >= 2);
+
+function TrendSection(buckets, active, now) {
+  const famOrd = { gemini: 0, claude: 1, other: 2 };
+  const list = buckets.filter(b => trendable(b, now) || bucketSamples(b).length >= 2).slice().sort((a, b) => (famOrd[a.family] ?? 9) - (famOrd[b.family] ?? 9) || a.windowRank - b.windowRank || a.id.localeCompare(b.id));
   if (!list.length) return null;
-  const cur = (active && list.find(b => b.key === active.key)) || list[0], pace = bucketPace(cur), fc = forecastBucket(cur);
-  const status = [pace ? fill(T.elapsed, { n: Math.round(pace.elapsedPct) }) : "", fc.runsOutMs ? fill(T.runsOut, { time: formatCountdown(fc.runsOutMs) }) : cur.leftPct <= 0 ? T.exhausted : pace ? (pace.paceDelta >= 0 ? fill(T.aheadPace, { n: Math.round(pace.paceDelta) }) : fill(T.behindPace, { n: Math.round(pace.paceDelta) })) : ""].filter(Boolean).join(" · ");
+  const cur = (active && list.find(b => b.key === active.key)) || list[0], pace = bucketPace(cur, now), fc = forecastBucket(cur, now);
+  const status = [pace ? fill(T.elapsedTip, { e: Math.round(pace.elapsedPct), p: Math.round(pace.paceLeftPct) }) : "", fc.runsOutMs ? fill(T.runsOut, { time: formatCountdown(fc.runsOutMs, now) }) : cur.leftPct <= 0 ? T.exhausted : pace && pace.arrow ? pace.arrow : ""].filter(Boolean).join(" · ");
   return h("Column", { key: "trend-section", gap: 5, fillWidth: true },
     h("Divider"),
-    h("Row", { gap: 8, alignItems: "center", fillWidth: true },
-      TX(T.trendTitle, { fontSize: 12, fontWeight: 650, singleLine: true, shrink: 0 }), h("Spacer"),
-      list.length > 1 ? h("Segmented", { key: "trend-bucket", value: cur.key, items: list.map(b => ({ label: shortBucketChip(b), value: b.key })), onChange: v => { trendKey = String(v); $metrix.invalidate(); } }) : null),
-    h("Row", { gap: 6, alignItems: "center", fillWidth: true, minWidth: 0 },
-      TX(pctText(cur.leftPct), { fontSize: 11.5, fontWeight: 650, fontFeatures: "tnum", textColor: quotaTone(cur.leftPct), shrink: 0 }),
-      TX(status || cur.title, { fontSize: 11, textColor: K.muted, fontFeatures: "tnum", singleLine: true, grow: 1, shrink: 1, minWidth: 0 }),
-      TX(formatCountdown(cur.resetMs), { fontSize: 10.5, textColor: K.muted, fontFeatures: "tnum", shrink: 0 })),
-    TrendChart(cur, 72, true), PastCyclesChart(cur));
+    h("Row", { gap: 8, alignItems: "center", fillWidth: true }, TX(T.trendTitle, { fontSize: 12, fontWeight: 650, singleLine: true, shrink: 0 }), h("Spacer"), list.length > 1 ? h("Segmented", { key: "trend-bucket", value: cur.key, items: list.map(b => ({ label: shortBucketChip(b), value: b.key })), onChange: v => { trendKey = String(v); $metrix.invalidate(); } }) : null),
+    h("Row", { gap: 6, alignItems: "center", fillWidth: true, minWidth: 0 }, TX(pctText(cur.leftPct), { fontSize: 11.5, fontWeight: 650, fontFeatures: "tnum", textColor: quotaTone(cur.leftPct), shrink: 0 }), TX(status || cur.title, { fontSize: 10.5, textColor: K.muted, fontFeatures: "tnum", singleLine: true, grow: 1, shrink: 1, minWidth: 0 }), TX(formatCountdown(cur.resetMs, now), { fontSize: 10.5, textColor: K.muted, fontFeatures: "tnum", shrink: 0 })),
+    TrendChart(cur, 70, true, now), PastCyclesChart(cur));
 }
+
 const Skeleton = () => h("Column", { gap: 12, padding: [12, 14, 14, 14], fillWidth: true },
   h("Grid", { columns: 2, gap: 10, fillWidth: true }, [0, 1].map(i => h("Column", { key: `sk-r-${i}`, alignItems: "center", gap: 8 }, h("Box", { width: RING, height: RING, radius: RING / 2, background: K.hover }), h("Box", { width: 72, height: 10, radius: 5, background: K.hover })))),
-  h("Row", { gap: 8, fillWidth: true }, h("Box", { width: 136, height: 28, radius: 8, background: K.hover }), h("Box", { grow: 1, height: 28, radius: 8, background: K.hover })),
-  [0, 1].map(i => h("Column", { key: `sk-b-${i}`, gap: 6, fillWidth: true }, h("Box", { width: 120, height: 11, radius: 4, background: K.hover }), h("Box", { height: 6, radius: 3, background: K.hover, fillWidth: true }))),
-  h("Box", { height: 72, radius: 8, background: K.hover, fillWidth: true }));
-const Problem = detail => h("Column", { grow: 1, center: true, gap: 8, padding: [28, 24] }, Icon("alert", 22, "danger"), TX(T.failed, { fontSize: 14, fontWeight: 600, textAlign: "center" }), TX(detail, { fontSize: 12, textColor: K.muted, textAlign: "center", lineHeight: 1.4, wrap: true }), h("Row", { margin: [6, 0, 0, 0] }, h("Button", { onClick: () => launchRefresh(true) }, T.tryAgain)));
+  h("Grid", { columns: 2, gap: 8, fillWidth: true }, [0, 1].map(i => h("Box", { key: `sk-t-${i}`, height: 64, radius: 10, background: K.hover, fillWidth: true }))),
+  h("Box", { height: 70, radius: 8, background: K.hover, fillWidth: true }));
+const Problem = (title, detail, isWarn = false) => h("Column", { grow: 1, center: true, gap: 8, padding: [28, 24] }, Icon(isWarn ? "clock" : "alert", 22, isWarn ? "accent" : "danger"), TX(title, { fontSize: 14, fontWeight: 600, textAlign: "center" }), TX(detail, { fontSize: 12, textColor: K.muted, textAlign: "center", lineHeight: 1.4, wrap: true }), h("Row", { margin: [6, 0, 0, 0] }, h("Button", { onClick: launchRefresh }, T.tryAgain)));
 
-function Body(env) {
-  if (!snapshot) return error ? Problem(error) : Skeleton();
-  const q = search.trim().toLowerCase(), gridCols = env && env.viewport && finite(env.viewport.width) && env.viewport.width < 385 ? 1 : 2;
-  const hero = pickHeroBuckets(snapshot.buckets), active = snapshot.buckets.find(b => b.key === trendKey) || hero[0] || snapshot.buckets[0] || null;
-  const filtered = q ? snapshot.models.filter(m => `${m.displayName} ${m.id}`.toLowerCase().includes(q)) : snapshot.models;
-  const groups = q ? snapshot.groups.map(g => { const ms = (g.models || []).filter(m => `${m.displayName} ${m.id}`.toLowerCase().includes(q)); return ms.length || `${g.title} ${g.buckets.map(b => b.label).join(" ")}`.toLowerCase().includes(q) ? { ...g, models: ms.length ? ms : g.models } : null; }).filter(Boolean) : snapshot.groups;
-  return h("Column", { gap: 8, padding: [7, 14, 8, 14], fillWidth: true, minWidth: 0 },
+function Body(now) {
+  if (!snapshot) return error ? Problem(T.failed, error, false) : waiting ? Problem(T.waitingTitle, fill(T.waitingBody, { path: statusFilePath() }), true) : Skeleton();
+  const hero = pickHeroBuckets(snapshot), active = snapshot.buckets.find(b => b.key === trendKey) || hero[0] || snapshot.buckets[0] || null;
+  return h("Column", { gap: 8, padding: [7, 14, 10, 14], fillWidth: true, minWidth: 0 },
     error ? h("Row", { gap: 8, padding: [8, 10], radius: 8, background: K.hover, alignItems: "center", fillWidth: true }, Icon("alert", 14, "danger"), TX(error, { fontSize: 12, grow: 1, shrink: 1, minWidth: 0, wrap: true })) : null,
-    accounts.length > 1 ? h("Select", { key: "acct-select", value: String(activeIdx ?? 0), fillWidth: true, items: accounts.map((a, i) => ({ label: a.label, value: String(i) })), onChange: v => { const idx = Number(v); if (Number.isInteger(idx) && idx >= 0 && idx < accounts.length) { activeIdx = idx; try { localStorage.setItem("antigravity.accountIdx", String(idx)); } catch {} launchRefresh(false); } } }) : null,
-    hero.length ? HeroDualRings(hero, active ? active.key : "") : null,
-    h("Row", { gap: 8, alignItems: "center", fillWidth: true },
-      h("Segmented", { key: "view-mode", value: viewMode, items: [{ label: T.viewGrouped, value: "grouped" }, { label: `${T.viewGrid} · ${snapshot.models.length}`, value: "grid" }], onChange: v => { viewMode = v === "grid" ? "grid" : "grouped"; try { localStorage.setItem("antigravity.viewMode", viewMode); } catch {} if (viewMode === "grid" && snapshot && !snapshot.modelsLive && !inflight) launchRefresh(false); else $metrix.invalidate(); } }),
-      h("SearchField", { key: "model-search", value: search, placeholder: T.searchPlaceholder, grow: 1, onChange: v => { search = String(v); $metrix.invalidate(); } })),
-    !snapshot.models.length && !snapshot.groups.length ? h("Column", { padding: [20, 12], center: true }, TX(T.noModels, { fontSize: 12, textColor: K.muted, textAlign: "center", wrap: true }))
-      : viewMode === "grid" ? (!filtered.length ? h("Column", { padding: [20, 12], center: true }, TX(T.noMatch, { fontSize: 12, textColor: K.muted, textAlign: "center" })) : h("Grid", { columns: gridCols, gap: 8, fillWidth: true }, filtered.map(ModelCard)))
-      : (!groups.length ? h("Column", { padding: [20, 12], center: true }, TX(T.noMatch, { fontSize: 12, textColor: K.muted, textAlign: "center" })) : h("Column", { gap: 6, fillWidth: true }, groups.flatMap((g, i) => (i > 0 ? [h("Divider"), GroupSection(g, active ? active.key : "", Boolean(q))] : [GroupSection(g, active ? active.key : "", Boolean(q))])))),
-    !q ? TrendSection(snapshot.buckets, active) : null);
+    hero.length ? HeroDualRings(hero, active ? active.key : "", now) : null,
+    TelemetryCards(snapshot),
+    !snapshot.groups.length
+      ? h("Column", { padding: [14, 12], center: true }, TX(T.noQuota, { fontSize: 12, textColor: K.muted, textAlign: "center", wrap: true }))
+      : h("Column", { gap: 6, fillWidth: true }, snapshot.groups.flatMap((g, i) => (i > 0 ? [h("Divider"), GroupSection(g, active ? active.key : "", now)] : [GroupSection(g, active ? active.key : "", now)]))),
+    TrendSection(snapshot.buckets, active, now));
 }
-const Footer = () => h("Row", { gap: 6, padding: [7, 14], alignItems: "center", fillWidth: true }, TX(snapshot && snapshot.origin ? snapshot.origin.replace(/^https?:\/\//, "") : "daily-cloudcode-pa.googleapis.com", { fontSize: 10, textColor: K.muted, singleLine: true, shrink: 1, minWidth: 0 }), h("Spacer"), TX(snapshot && snapshot.fetchedAt ? `${formatUpdated(snapshot.fetchedAt)} · 15m` : error ? T.failed : T.loading, { fontSize: 10, textColor: K.muted, fontFeatures: "tnum", shrink: 0 }));
-const panelTree = env => h("Column", { preferredWidth: 420, fill: true, minHeight: 0, safeArea: true, fontSize: 13, textColor: "text", shortcuts: { "CmdOrCtrl+R": () => launchRefresh(true) } }, Header(), h("Divider"), h("Scroll", { grow: 1, minHeight: 0, fillWidth: true }, Body(env)), h("Divider"), Footer());
 
-// -- 托盘、刘海与桌面小组件（严格 WidgetComponentProps 子集） --
-function trayContentTree(hero) {
-  if (inputs.richTray !== true || !trayCaps.content || !hero.length) return undefined;
-  const body = hero.length > 1
-    ? { type: "Column", props: { gap: 0, justify: "center", alignItems: "end" }, children: hero.slice(0, 2).map(b => ({ type: "Text", props: { text: `${b.family === "gemini" ? "G" : "C"} ${pctText(b.leftPct)}`, fontSize: 9, fontWeight: b.leftPct <= effectiveThreshold() ? 700 : 600 } })) }
-    : { type: "Text", props: { text: pctText(hero[0].leftPct), fontSize: 12, fontWeight: 600 } };
-  return { type: "Row", props: { width: hero.length > 1 ? (trayCaps.icon ? 68 : 52) : (trayCaps.icon ? 54 : 38), height: 22, gap: 4, paddingX: 2, alignItems: "center", justify: "center" }, children: trayCaps.icon ? [{ type: "Icon", props: { svg: BRAND, fontSize: 13 } }, body] : [body] };
+function Footer(now) {
+  const isStale = Boolean(snapshot && snapshot.fileMs && now - snapshot.fileMs > STALE_FILE_MS);
+  const leftText = snapshot && snapshot.version ? `${T.localBadge} · agy v${snapshot.version}` : T.localBadge;
+  const rightText = snapshot && snapshot.fileMs ? `${formatUpdated(snapshot.fileMs, now)}${isStale ? ` · ${T.stale}` : ""}` : waiting ? T.waitingTitle : error ? T.failed : T.loading;
+  return h("Row", { gap: 6, padding: [7, 14], alignItems: "center", fillWidth: true }, TX(leftText, { fontSize: 10, textColor: K.muted, singleLine: true, shrink: 1, minWidth: 0 }), h("Spacer"), TX(rightText, { fontSize: 10, textColor: isStale ? "warning" : K.muted, fontFeatures: "tnum", shrink: 0 }));
 }
-function trayTree() {
-  const buckets = (snapshot && snapshot.buckets) || [], lead = buckets[0], count = snapshot && snapshot.models ? snapshot.models.length : 0, content = trayContentTree(pickHeroBuckets(buckets));
-  return { icon: "data:image/svg+xml," + encodeURIComponent(BRAND), iconTemplate: true, title: lead ? pctText(lead.leftPct) : "", error, tooltip: lead ? `${TITLE} · ${lead.title} ${pctText(lead.leftPct)} · ${fill(T.modelsCount, { n: count })} · ${formatCountdown(lead.resetMs)}` : TITLE, menu: [{ label: T.refresh, onClick: () => launchRefresh(true) }, { label: T.copySummary, onClick: () => copyText(buildSummaryText()), disabled: !lead }], ...(content ? { content } : {}) };
+const panelTree = now => h("Column", { preferredWidth: 420, fill: true, minHeight: 0, safeArea: true, fontSize: 13, textColor: "text", shortcuts: { "CmdOrCtrl+R": launchRefresh } }, Header(), h("Divider"), h("Scroll", { grow: 1, minHeight: 0, fillWidth: true }, Body(now)), h("Divider"), Footer(now));
+
+// -- 托盘（原生双行富托盘含 Pace Marker + tok/s）、刘海与桌面小组件 --
+function trayContentTree(snap, now) {
+  if (inputs.richTray === false || !trayCaps.content || !snap) return undefined;
+  const hero = pickHeroBuckets(snap), showSpeed = inputs.trayShowSpeed !== false && snap.speed && finite(snap.speed.currentTps) && snap.speed.currentTps > 0, speedTag = showSpeed ? formatTpsShort(snap.speed.currentTps) : "", lines = [];
+  if (hero.length >= 2) {
+    const p0 = bucketPace(hero[0], now), p1 = bucketPace(hero[1], now);
+    lines.push({ text: `${hero[0].label} ${pctText(hero[0].leftPct)}${p0 && p0.arrow ? ` ${p0.arrow}` : ""}`, urgent: hero[0].leftPct <= effectiveThreshold() || Boolean(p0 && p0.fast) });
+    lines.push({ text: speedTag ? `${hero[1].label} ${pctText(hero[1].leftPct)} ${speedTag}` : `${hero[1].label} ${pctText(hero[1].leftPct)}${p1 && p1.arrow ? ` ${p1.arrow}` : ""}`, urgent: hero[1].leftPct <= effectiveThreshold() });
+  } else if (hero.length === 1) {
+    const p0 = bucketPace(hero[0], now);
+    lines.push({ text: `${hero[0].label} ${pctText(hero[0].leftPct)}${p0 && p0.arrow ? ` ${p0.arrow}` : ""}`, urgent: hero[0].leftPct <= effectiveThreshold() });
+    if (speedTag) lines.push({ text: speedTag, urgent: Boolean(snap.speed && snap.speed.live) });
+    else if (snap.context && snap.context.hasContext) lines.push({ text: `CTX ${Math.round(snap.context.usedPct)}%`, urgent: snap.context.exceeds200k });
+  } else if (speedTag || (snap.context && snap.context.hasContext)) {
+    if (snap.context && snap.context.hasContext) lines.push({ text: `CTX ${Math.round(snap.context.usedPct)}%`, urgent: snap.context.exceeds200k });
+    if (speedTag) lines.push({ text: speedTag, urgent: Boolean(snap.speed && snap.speed.live) });
+  } else return undefined;
+  const width = Math.max(52, Math.min(160, Math.round(Math.max(...lines.map(l => l.text.length)) * 6.4 + (trayCaps.icon ? 24 : 12))));
+  const body = lines.length > 1
+    ? { type: "Column", props: { gap: 0, justify: "center", alignItems: "end" }, children: lines.map(l => ({ type: "Text", props: { text: l.text, fontSize: 9, fontWeight: l.urgent ? 700 : 600 } })) }
+    : { type: "Text", props: { text: lines[0].text, fontSize: 11, fontWeight: 600 } };
+  return { type: "Row", props: { width, height: 22, gap: 4, paddingX: 2, alignItems: "center", justify: "center" }, children: trayCaps.icon ? [{ type: "Icon", props: { svg: BRAND, fontSize: 13 } }, body] : [body] };
 }
-function notchExpanded(buckets) {
-  if (!snapshot) return h("Column", { padding: [16, 12], fillWidth: true, center: true }, TX(error || T.loading, { fontSize: 12, textColor: K.muted, textAlign: "center", wrap: true }));
-  if (!buckets.length) return h("Column", { padding: [16, 12], fillWidth: true, center: true }, TX(T.noModels, { fontSize: 12, textColor: K.muted, textAlign: "center" }));
-  return h("Column", { gap: 10, padding: [10, 12], fillWidth: true }, buckets.slice(0, 3).map(b => h("Column", { key: `n-${b.key}`, gap: 4, fillWidth: true }, h("Row", { gap: 8, alignItems: "center", fillWidth: true }, TX(b.title, { fontSize: 12, fontWeight: 500, singleLine: true, grow: 1, shrink: 1, minWidth: 0 }), TX(formatCountdown(b.resetMs), { fontSize: 11, textColor: K.muted, fontFeatures: "tnum", shrink: 0 }), TX(pctText(b.leftPct), { fontSize: 12, fontWeight: 600, fontFeatures: "tnum", textColor: quotaTone(b.leftPct), shrink: 0 })), PaceBar(b))), trendable(buckets[0]) ? TrendChart(buckets[0], 84, false) : null);
+
+function trayTree(now) {
+  const lead = pickTightestBucket(snapshot), pace = lead ? bucketPace(lead, now) : null;
+  const showSpeed = inputs.trayShowSpeed !== false && snapshot && snapshot.speed && finite(snapshot.speed.currentTps) && snapshot.speed.currentTps > 0, speedShort = showSpeed ? formatTpsShort(snapshot.speed.currentTps) : "", titleParts = [];
+  if (lead) titleParts.push(`${pctText(lead.leftPct)}${pace && pace.arrow ? ` ${pace.arrow}` : ""}`);
+  if (speedShort && (snapshot.speed.live || !lead)) titleParts.push(speedShort);
+  const content = trayContentTree(snapshot, now);
+  return { icon: "data:image/svg+xml," + encodeURIComponent(BRAND), iconTemplate: true, title: titleParts.join(" · "), error, tooltip: snapshot ? `${TITLE} · ${buildSummaryText()}` : TITLE, menu: [{ label: T.refresh, onClick: launchRefresh }, { label: T.copySummary, onClick: () => copyText(buildSummaryText()), disabled: !snapshot }], ...(content ? { content } : {}) };
 }
-function notchTree() {
-  const buckets = (snapshot && snapshot.buckets) || [], lead = buckets[0] || null, tone = lead ? quotaTone(lead.leftPct) : "text", notchState = typeof $metrix.outputs === "function" ? ($metrix.outputs() || {}).notch : undefined;
-  return { compact: { leading: Icon("mark", 16, "text"), trailing: lead ? TX(pctText(lead.leftPct), { fontSize: 12, fontWeight: 650, fontFeatures: "tnum", textColor: tone === "success" ? "text" : tone }) : null }, minimal: Icon("mark", 14, tone === "success" ? "text" : tone), expanded: notchState === "expanded" ? notchExpanded(buckets) : undefined, activity };
+
+function notchExpanded(snap, now) {
+  if (!snap) return h("Column", { padding: [16, 12], fillWidth: true, center: true }, TX(error || (waiting ? T.waitingTitle : T.loading), { fontSize: 12, textColor: K.muted, textAlign: "center", wrap: true }));
+  const buckets = snap.buckets || [], ctx = snap.context, sp = snap.speed;
+  const telemetryLine = [ctx && ctx.hasContext ? `${T.contextTitle} ${pctExact(ctx.usedPct)}` : "", sp && finite(sp.currentTps) ? formatTps(sp.currentTps) : ""].filter(Boolean).join(" · ");
+  return h("Column", { gap: 8, padding: [10, 12], fillWidth: true },
+    buckets.slice(0, 3).map(b => {
+      const p = bucketPace(b, now);
+      return h("Column", { key: `n-${b.key}`, gap: 3, fillWidth: true },
+        h("Row", { gap: 6, alignItems: "center", fillWidth: true }, TX(b.title, { fontSize: 12, fontWeight: 500, singleLine: true, grow: 1, shrink: 1, minWidth: 0 }), p && p.arrow ? TX(p.arrow, { fontSize: 10, fontWeight: 600, fontFeatures: "tnum", textColor: p.fast ? "warning" : "success", shrink: 0 }) : null, TX(formatCountdown(b.resetMs, now), { fontSize: 11, textColor: K.muted, fontFeatures: "tnum", shrink: 0 }), TX(pctText(b.leftPct), { fontSize: 12, fontWeight: 600, fontFeatures: "tnum", textColor: quotaTone(b.leftPct), shrink: 0 })),
+        PaceBar(b, 6, now));
+    }),
+    telemetryLine ? TX(telemetryLine, { fontSize: 10.5, textColor: K.muted, fontFeatures: "tnum", singleLine: true }) : null,
+    buckets.length && trendable(buckets[0], now) ? TrendChart(buckets[0], 78, false, now) : null);
 }
+
+function notchTree(now) {
+  const lead = pickTightestBucket(snapshot), tone = lead ? quotaTone(lead.leftPct) : "text", notchState = typeof $metrix.outputs === "function" ? ($metrix.outputs() || {}).notch : undefined;
+  return { compact: { leading: Icon("mark", 16, "text"), trailing: lead ? TX(pctText(lead.leftPct), { fontSize: 12, fontWeight: 650, fontFeatures: "tnum", textColor: tone === "success" ? "text" : tone }) : null }, minimal: Icon("mark", 14, tone === "success" ? "text" : tone), expanded: notchState === "expanded" ? notchExpanded(snapshot, now) : undefined, activity };
+}
+
 const widgetRing = (b, size) => h("Chart", { type: "pie", width: size, height: size, innerRadius: 0.74, data: [{ value: Math.max(clampPct(b.leftPct), 0.001), color: widgetTone(b.leftPct) }, { value: Math.max(100 - clampPct(b.leftPct), 0.001), color: "#8080803d" }] });
 const widgetPct = (b, size) => TX(pctText(b.leftPct), { fontSize: size, fontWeight: 700, color: widgetTone(b.leftPct), maxLines: 1 });
-const widgetLine = b => { if (!finite(b.resetMs)) return null; const fc = forecastBucket(b); return fc.runsOutMs ? TX(fill(T.runsOut, { time: formatShortReset(fc.runsOutMs) }), { fontSize: 11, fontWeight: 500, color: "warning", maxLines: 1 }) : TX(fill(T.resets, { time: formatShortReset(b.resetMs) }), { fontSize: 11, color: b.leftPct <= 0 ? "error" : "secondary", maxLines: 1 }); };
-const widgetWindow = (b, ring) => h("Column", { gap: 6 }, h("Row", { gap: 10, alignItems: "center" }, widgetRing(b, ring), h("Column", { gap: 1 }, widgetPct(b, 20), TX(b.title, { fontSize: 11, color: "secondary", maxLines: 1 }))), widgetLine(b));
-const widgetGauge = (b, ring) => h("Column", { gap: 3, alignItems: "center" }, widgetRing(b, ring), h("Column", { height: 3 }), widgetPct(b, 22), TX(b.title, { fontSize: 11, fontWeight: 500, color: "secondary", maxLines: 1 }), widgetLine(b));
-const widgetBar = b => h("Column", { gap: 4 }, h("Row", { gap: 6, alignItems: "center" }, TX(b.title, { fontSize: 12, fontWeight: 500, maxLines: 1 }), h("Spacer"), TX(formatCountdown(b.resetMs), { fontSize: 11, color: "secondary", maxLines: 1 }), TX(pctText(b.leftPct), { fontSize: 12, fontWeight: 600, color: widgetTone(b.leftPct), maxLines: 1 })), h("Progress", { value: Math.max(0, Math.min(1, b.leftPct / 100)), color: widgetTone(b.leftPct) }));
-function widgetTrend(b, height) {
-  if (!trendable(b)) return null;
-  const now = Date.now(), start = b.resetMs - b.spanMs, fc = forecastBucket(b, now), steps = 29;
+const widgetLine = (b, now) => { const p = bucketPace(b, now), fc = forecastBucket(b, now); return fc.runsOutMs ? TX(`${p && p.arrow ? `${p.arrow} · ` : ""}${fill(T.runsOut, { time: formatCountdown(fc.runsOutMs, now) })}`, { fontSize: 11, fontWeight: 500, color: "warning", maxLines: 1 }) : finite(b.resetMs) ? TX(`${p && p.arrow ? `${p.arrow} · ` : ""}${formatCountdown(b.resetMs, now)}`, { fontSize: 11, color: b.leftPct <= 0 ? "error" : "secondary", maxLines: 1 }) : null; };
+const widgetWindow = (b, ring, now) => h("Column", { gap: 5 }, h("Row", { gap: 10, alignItems: "center" }, widgetRing(b, ring), h("Column", { gap: 1 }, widgetPct(b, 20), TX(b.title, { fontSize: 11, color: "secondary", maxLines: 1 }))), widgetLine(b, now));
+const widgetGauge = (b, ring, now) => h("Column", { gap: 3, alignItems: "center" }, widgetRing(b, ring), h("Column", { height: 3 }), widgetPct(b, 22), TX(b.title, { fontSize: 11, fontWeight: 500, color: "secondary", maxLines: 1 }), widgetLine(b, now));
+const widgetBar = (b, now) => { const p = bucketPace(b, now); return h("Column", { gap: 4 }, h("Row", { gap: 6, alignItems: "center" }, TX(b.title, { fontSize: 12, fontWeight: 500, maxLines: 1 }), h("Spacer"), p && p.arrow ? TX(p.arrow, { fontSize: 11, color: p.fast ? "warning" : "success", maxLines: 1 }) : null, TX(formatCountdown(b.resetMs, now), { fontSize: 11, color: "secondary", maxLines: 1 }), TX(pctText(b.leftPct), { fontSize: 12, fontWeight: 600, color: widgetTone(b.leftPct), maxLines: 1 })), h("Progress", { value: Math.max(0, Math.min(1, b.leftPct / 100)), color: widgetTone(b.leftPct) })); };
+
+function widgetTrend(b, height, now) {
+  if (!trendable(b, now)) return null;
+  const start = b.resetMs - b.spanMs, fc = forecastBucket(b, now), steps = 29;
   const known = [{ ts: start, left_pct: 100 }, ...bucketSamples(b).filter(s => s.ts > start && s.ts < now), { ts: now, left_pct: b.leftPct }];
   const at = ts => { const i = known.findIndex(s => s.ts >= ts); if (i <= 0) return known[Math.max(0, i)].left_pct; const a = known[i - 1], c = known[i]; return a.left_pct + (c.left_pct - a.left_pct) * (ts - a.ts) / (c.ts - a.ts || 1); };
   const times = Array.from({ length: steps }, (_, i) => start + b.spanMs * i / (steps - 1)), elapsed = Math.max(1, Math.min(steps - 1, Math.round((now - start) / b.spanMs * (steps - 1))));
-  const left = times.slice(0, elapsed + 1).map((ts, i) => (i === elapsed ? b.leftPct : at(ts)));
-  const series = [{ name: T.pace, color: "secondary", points: times.map(ts => 100 - (ts - start) / b.spanMs * 100) }];
+  const left = times.slice(0, elapsed + 1).map((ts, i) => (i === elapsed ? b.leftPct : at(ts))), series = [{ name: T.pace, color: "secondary", points: times.map(ts => 100 - (ts - start) / b.spanMs * 100) }];
   if (!fc.empty && fc.rate > 0 && b.leftPct > 0) { const ahead = []; for (const ts of times.slice(elapsed + 1)) { ahead.push(Math.max(0, b.leftPct - fc.rate * (ts - now))); if (ahead[ahead.length - 1] === 0) break; } series.push({ name: T.forecast, color: fc.runsOutMs ? "warning" : "success", points: [...left, ...ahead] }); }
   series.push({ name: T.remaining, color: widgetTone(b.leftPct), points: left });
   return h("Chart", { type: "line", ...(height ? { height } : {}), yDomain: [0, 100], strokeWidth: 1.5, series: series.map(x => ({ name: x.name, color: x.color, points: x.points.map((y, i) => ({ x: i, y })) })) });
 }
-function widgetTree(family) {
+
+function widgetTree(family, now) {
   const isWindows = $metrix.platform === "windows";
   const heading = h("Row", { gap: 6, alignItems: "center" }, h("Icon", { svg: BRAND, size: 14, color: "accent" }), TX(TITLE, { fontSize: 13, fontWeight: 600, maxLines: 1 }), h("Spacer"), family !== "small" && snapshot && snapshot.plan ? h("Badge", { text: snapshot.plan }) : null);
-  if (!snapshot) return h("Column", { gap: 6 }, heading, h("Spacer"), TX(error ? T.failed : T.loading, { fontSize: 12, color: "secondary", textAlign: "center" }), error ? TX(T.reconnect, { fontSize: 11, color: "secondary", textAlign: "center", maxLines: 2 }) : null, h("Spacer"));
-  const buckets = snapshot.buckets || [];
-  if (!buckets.length) return h("Column", { gap: 6 }, heading, h("Spacer"), TX(T.noModels, { fontSize: 12, color: "secondary", textAlign: "center" }), h("Spacer"));
-  const hero = pickHeroBuckets(buckets), lead = hero[0];
-  if (family === "small") return h("Column", { gap: isWindows ? 4 : 0 }, heading, isWindows ? null : h("Spacer"), widgetWindow(lead, isWindows ? 40 : 50));
-  if (family === "medium") return h("Column", { gap: 8 }, heading, h("Grid", { columns: hero.length, gap: 12, alignItems: "start" }, hero.map(b => widgetWindow(b, isWindows ? 36 : 40))), isWindows ? null : widgetTrend(lead, 44));
-  return h("Column", { gap: 10 }, heading, h("Grid", { columns: hero.length, gap: 12, alignItems: "center" }, hero.map(b => widgetGauge(b, 58))), widgetTrend(lead, 58), h("Divider"), h("Column", { gap: 7 }, buckets.slice(0, 4).map(widgetBar)));
+  if (!snapshot) return h("Column", { gap: 6 }, heading, h("Spacer"), TX(error ? T.failed : waiting ? T.waitingTitle : T.loading, { fontSize: 12, color: "secondary", textAlign: "center", maxLines: 2 }), h("Spacer"));
+  const buckets = snapshot.buckets || [], ctx = snapshot.context, sp = snapshot.speed;
+  const telemetryRow = h("Row", { gap: 8, alignItems: "center" }, TX(sp && finite(sp.currentTps) ? formatTps(sp.currentTps) : "— tok/s", { fontSize: 11, fontWeight: 600, color: sp && sp.live ? "accent" : "primary", maxLines: 1 }), h("Spacer"), ctx && ctx.hasContext ? TX(`CTX ${Math.round(ctx.usedPct)}%`, { fontSize: 11, fontWeight: 600, color: widgetContextTone(ctx), maxLines: 1 }) : null);
+  if (!buckets.length) return h("Column", { gap: 6 }, heading, h("Spacer"), telemetryRow, TX(T.noQuota, { fontSize: 11, color: "secondary", textAlign: "center", maxLines: 2 }), h("Spacer"));
+  const hero = pickHeroBuckets(snapshot), lead = hero[0];
+  if (family === "small") return h("Column", { gap: isWindows ? 4 : 0 }, heading, isWindows ? null : h("Spacer"), widgetWindow(lead, isWindows ? 40 : 48, now), telemetryRow);
+  if (family === "medium") return h("Column", { gap: 8 }, heading, h("Grid", { columns: hero.length, gap: 12, alignItems: "start" }, hero.map(b => widgetWindow(b, isWindows ? 36 : 40, now))), telemetryRow, isWindows ? null : widgetTrend(lead, 40, now));
+  return h("Column", { gap: 9 }, heading, h("Grid", { columns: hero.length, gap: 12, alignItems: "center" }, hero.map(b => widgetGauge(b, 54, now))), telemetryRow, widgetTrend(lead, 54, now), h("Divider"), h("Column", { gap: 6 }, buckets.slice(0, 4).map(b => widgetBar(b, now))));
 }
 
 // -- 生命周期导出 --
 export default {
-  async scheduled(env) { inputs = (env && env.inputs) || inputs; const manual = Boolean(env && (env.reason === "manual" || env.reason === "inputs-changed")); if (env && env.reason === "inputs-changed") { cachedAuth = null; keychainTried = false; } await refresh(manual); },
-  render(env) { inputs = (env && env.inputs) || inputs; if (activity && activity.expiresAt <= Date.now()) activity = undefined; return { tray: trayTree(), panel: panelTree(env), notch: notchTree(), widget: { small: widgetTree("small"), medium: widgetTree("medium"), large: widgetTree("large") } }; },
-  event(name, payload) { if (name === "refresh") return launchRefresh(true); if (name === "lifecycle" && payload && payload.type === "start") { void probeTrayCaps().then(() => $metrix.invalidate()); return; } if (name === "lifecycle" && payload && payload.type === "expand" && !inflight && (!snapshot || Date.now() - snapshot.fetchedAt > EXPAND_STALE_MS)) launchRefresh(false); },
+  async scheduled(env) { inputs = (env && env.inputs) || inputs; await refresh(); },
+  render(env) { inputs = (env && env.inputs) || inputs; const now = Date.now(); if (activity && activity.expiresAt <= now) activity = undefined; return { tray: trayTree(now), panel: panelTree(now), notch: notchTree(now), widget: { small: widgetTree("small", now), medium: widgetTree("medium", now), large: widgetTree("large", now) } }; },
+  event(name, payload) { if (name === "refresh") return launchRefresh(); if (name === "lifecycle" && payload && payload.type === "start") { void probeTrayCaps().then(() => $metrix.invalidate()); return; } if (name === "lifecycle" && payload && payload.type === "expand" && !inflight) launchRefresh(); },
 };
   ]]></script>
 </bar>

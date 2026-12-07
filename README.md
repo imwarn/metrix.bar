@@ -7,9 +7,10 @@
 ```text
 .
 ├── dashboards/                # 自定义看板集合，每个看板独占一个子目录
-│   ├── antigravity/           # Antigravity 模型配额与重置倒计时看板
-│   │   ├── antigravity.bar    # Metrix.Bar Protocol v0 看板源码（含富托盘 / Notch / Widget / SQLite）
-│   │   └── antigravity.test.cjs # Node.js 离线契约测试（22 项离线契约检查）
+│   ├── antigravity/           # AGY Quota 纯本地状态快照监控看板（5H/7D 额度、Pace Marker 与 tok/s）
+│   │   ├── antigravity.bar    # Metrix.Bar Protocol v0 看板源码（v2.0.0，零网络/零凭据，含富托盘 / Notch / Widget / SQLite）
+│   │   ├── statusline_bridge.sh # agy 官方 statusLine 极简本地桥接脚本（原子落盘 + 本机回环刷新）
+│   │   └── antigravity.test.cjs # Node.js 离线契约与安全约束测试（15 项检查）
 │   └── beszel/                # Beszel 主机与容器监控看板
 │       ├── beszel.bar         # Metrix.Bar Protocol v0 看板源码
 │       ├── beszel.test.cjs    # Node.js 离线契约测试
@@ -32,8 +33,51 @@
 
 | 看板 ID | 路径 | 版本 | 协议 | 说明 |
 | --- | --- | --- | --- | --- |
-| `antigravity` | [`dashboards/antigravity/antigravity.bar`](dashboards/antigravity/antigravity.bar) | `1.4.1` | `AGPL-3.0-only` | 优先静默读取本机 `~/.gemini` 登录态（钥匙串兜底 + 内存缓存），15m 单请求同步 420px 双焦点圆环仪表、5H/WEEKLY 匀速刻度 PaceBar、消耗预测与往期趋势、精简可读模型胶囊（点击复制完整 ID）、按需 `richTray` 原生双行富托盘、自定义低额度阈值与预测提前耗尽刘海预警及桌面 Widget |
+| `antigravity` | [`dashboards/antigravity/antigravity.bar`](dashboards/antigravity/antigravity.bar) | `2.0.0` | `AGPL-3.0-only` | **AGY Quota**：零网络、零 OAuth 凭据纯本地读取 `agy statusLine` 桥接写入的 `~/.gemini/antigravity-cli/latest_status.json`，渲染 420px 5H/7D 双焦点圆环、Pace Marker（轨道刻度 + `⇡`/`⇣` 偏差与耗尽预测）、实时输出 `tokens/s`、上下文窗口与缓存命中率、SQLite 周期趋势、原生双行富托盘及 Notch/Widget |
 | `beszel` | [`dashboards/beszel/beszel.bar`](dashboards/beszel/beszel.bar) | `1.0.0` | `AGPL-3.0-only` | 通过 Tailscale 查看 Beszel 主机状态、1h/24h 资源趋势与容器用量 |
+
+## AGY Quota（`antigravity`）本地 `statusLine` 桥接配置
+
+`antigravity` v2.0.0 严格遵守**零 OAuth 凭据读取、零 Google 远端网络请求**约束，全部指标均来自 `agy` CLI 官方 `statusLine` 钩子主动推送到本地的 JSON 快照：
+
+```text
+agy statusLine (stdin JSON)
+  -> ~/.gemini/antigravity-cli/statusline_bridge.sh
+  -> ~/.gemini/antigravity-cli/latest_status.json (0600 原子写入)
+  -> Metrix.Bar 本地回环刷新 POST /v0/dashboards/<instance-id>/refresh
+```
+
+1. **安装桥接脚本**：
+
+   ```bash
+   cp dashboards/antigravity/statusline_bridge.sh ~/.gemini/antigravity-cli/statusline_bridge.sh
+   chmod 700 ~/.gemini/antigravity-cli/statusline_bridge.sh
+   ```
+
+2. **创建本机回环配置文件** `~/.gemini/antigravity-cli/.metrixbar.env`（`chmod 600`，勿提交至仓库）：
+
+   ```bash
+   METRIXBAR_URL="http://127.0.0.1:6387"
+   METRIXBAR_TOKEN="<your-metrixbar-local-api-token>"
+   METRIXBAR_DASHBOARD_ID="<your-antigravity-instance-id>"
+   # 可选：串联下游 statusLine 渲染器（例如 npx -y agy-powerline）
+   STATUSLINE_CHAIN_CMD=""
+   ```
+
+3. **在 `~/.gemini/antigravity-cli/settings.json` 中启用 `statusLine` 钩子**：
+
+   ```json
+   {
+     "statusLine": {
+       "type": "command",
+       "command": "~/.gemini/antigravity-cli/statusline_bridge.sh",
+       "enabled": true,
+       "stack_with_default": true
+     }
+   }
+   ```
+
+   > 若通过 `STATUSLINE_CHAIN_CMD` 串联了 `agy-powerline` 等自定义终端状态栏，可将 `stack_with_default` 设为 `false`。
 
 ## 本地测试
 
